@@ -78,7 +78,10 @@
             <!-- 16 Logo Units Grid -->
             <div id="unitGrid" class="grid grid-cols-2 gap-2"></div>
 
-            <p id="lobbyNotice" class="hidden text-[11px] font-bold text-rose-500 text-center"></p>
+            <div id="lobbyNoticeBox" class="hidden rounded-xl bg-rose-50/80 border border-rose-200/80 px-3 py-2 text-[11px] font-bold text-rose-600 text-center space-y-1">
+                <p id="lobbyNotice"></p>
+                <p id="lobbyNoticeHint" class="text-[10px] font-semibold text-rose-500"></p>
+            </div>
 
             <button type="button" id="startMatchBtn" onclick="startMatching()" disabled class="w-full py-3 rounded-xl bg-slate-200 text-slate-400 font-extrabold text-xs transition flex items-center justify-center gap-2 cursor-not-allowed">
                 <i class="fa-solid fa-shuffle text-[11px]"></i>
@@ -188,6 +191,7 @@
                 startMatch: "랜덤 트친 찾기",
                 noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
                 rtErrorNotice: "실시간 서버 연결에 문제가 생겼어요: ",
+                rtErrorHint: "데이터/와이파이 모두 동일하다면 Supabase 프로젝트의 API 키나 Realtime 서버 상태를 확인해 주세요.",
                 matchingUnitPrefix: "선택 유닛: ",
                 matchingHeading: "매칭할 트친을 기다리는 중이에요...",
                 matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
@@ -223,6 +227,7 @@
                 startMatch: "ランダムP友達探し",
                 noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
                 rtErrorNotice: "リアルタイム接続でエラーが発生しました: ",
+                rtErrorHint: "モバイル回線でも同じ場合は、Supabase側のAPIキーやRealtimeの状態をご確認ください。",
                 matchingUnitPrefix: "選択ユニット: ",
                 matchingHeading: "マッチング相手を待っています...",
                 matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
@@ -258,6 +263,7 @@
                 startMatch: "Find Random P",
                 noServerNotice: "Connection is being initialized. Please try again in a moment.",
                 rtErrorNotice: "Realtime connection issue: ",
+                rtErrorHint: "If it happens on both Wi-Fi and mobile data, check your Supabase API key or Realtime status.",
                 matchingUnitPrefix: "Selected Unit: ",
                 matchingHeading: "Waiting for a P to match...",
                 matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
@@ -291,8 +297,6 @@
         var partnerNickname = "";
         var partnerJoinedRoom = false;
         var isChatEnded = false;
-        var presenceRetryTimer = null;
-        var lobbyRetryTimer = null;
 
         function t(key, arg) {
             var dict = I18N[currentLang] || I18N.ko;
@@ -330,15 +334,18 @@
             if (currentRtStatus === "SUBSCRIBED") {
                 labelText = t("statusSubscribed");
                 badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200";
-                setLobbyNotice("");
+                setLobbyNotice("", "");
             } else if (currentRtStatus === "CHANNEL_ERROR") {
                 labelText = t("statusError") + " (CHANNEL_ERROR)";
                 badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200";
-                setLobbyNotice(t("rtErrorNotice") + "CHANNEL_ERROR" + (errDetail ? " - " + errDetail : ""));
+                setLobbyNotice(
+                    t("rtErrorNotice") + "CHANNEL_ERROR" + (errDetail ? " - " + errDetail : ""),
+                    t("rtErrorHint")
+                );
             } else if (currentRtStatus === "TIMED_OUT") {
                 labelText = t("statusTimedOut") + " (TIMED_OUT)";
                 badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200";
-                setLobbyNotice(t("rtErrorNotice") + "TIMED_OUT");
+                setLobbyNotice(t("rtErrorNotice") + "TIMED_OUT", t("rtErrorHint"));
             } else if (currentRtStatus === "CLOSED") {
                 labelText = t("statusClosed") + " (CLOSED)";
                 badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200";
@@ -397,14 +404,18 @@
             applyLanguageTexts();
         }
 
-        function setLobbyNotice(msg) {
+        function setLobbyNotice(msg, hint) {
+            var box = document.getElementById("lobbyNoticeBox");
             var el = document.getElementById("lobbyNotice");
+            var hintEl = document.getElementById("lobbyNoticeHint");
             if (!msg) {
                 el.textContent = "";
-                el.classList.add("hidden");
+                hintEl.textContent = "";
+                box.classList.add("hidden");
             } else {
                 el.textContent = msg;
-                el.classList.remove("hidden");
+                hintEl.textContent = hint || "";
+                box.classList.remove("hidden");
             }
         }
 
@@ -432,7 +443,7 @@
             selectedUnit = unit;
             myNickname = formatChatNickname(unit);
             if (currentRtStatus === "SUBSCRIBED") {
-                setLobbyNotice("");
+                setLobbyNotice("", "");
             }
 
             document.getElementById("unitPreview").textContent = unit;
@@ -450,15 +461,6 @@
             document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
         }
 
-        function schedulePresenceRetry() {
-            if (presenceRetryTimer) {
-                clearTimeout(presenceRetryTimer);
-            }
-            presenceRetryTimer = setTimeout(function() {
-                startOnlinePresence();
-            }, 3000);
-        }
-
         function syncOnlineCountFromChannel() {
             if (!presenceChannel) return;
             var state = presenceChannel.presenceState();
@@ -467,11 +469,6 @@
         }
 
         function startOnlinePresence() {
-            if (presenceRetryTimer) {
-                clearTimeout(presenceRetryTimer);
-                presenceRetryTimer = null;
-            }
-
             if (!supabaseClient) {
                 onlineUserCount = 0;
                 updateOnlineCountDisplay();
@@ -508,11 +505,7 @@
                     if (status === "SUBSCRIBED") {
                         presenceChannel.track({ onlineAt: Date.now() }).then(function() {
                             syncOnlineCountFromChannel();
-                        }).catch(function() {
-                            schedulePresenceRetry();
-                        });
-                    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-                        schedulePresenceRetry();
+                        }).catch(function() {});
                     }
                 });
         }
@@ -520,11 +513,16 @@
         function startMatching() {
             if (!selectedUnit) return;
             if (!supabaseClient) {
-                setLobbyNotice(t("noServerNotice"));
+                setLobbyNotice(t("noServerNotice"), "");
                 return;
             }
 
-            setLobbyNotice("");
+            if (currentRtStatus !== "SUBSCRIBED") {
+                setLobbyNotice(t("rtErrorNotice") + currentRtStatus, t("rtErrorHint"));
+                return;
+            }
+
+            setLobbyNotice("", "");
             myNickname = formatChatNickname(selectedUnit);
             document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + selectedUnit;
             switchScreen("matching");
@@ -597,22 +595,15 @@
                         lobbyChannel.track({ nickname: myNickname, joinedAt: Date.now() }).then(function() {
                             tryMatchPeers();
                         });
-                    } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !matched && currentRoomId === null) {
-                        if (lobbyRetryTimer) clearTimeout(lobbyRetryTimer);
-                        lobbyRetryTimer = setTimeout(function() {
-                            if (!matched && document.getElementById("matchingView") && !document.getElementById("matchingView").classList.contains("hidden")) {
-                                joinRealtimeQueue();
-                            }
-                        }, 3000);
+                    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                        cleanupChannels();
+                        switchScreen("lobby");
+                        setLobbyNotice(t("rtErrorNotice") + status, t("rtErrorHint"));
                     }
                 });
         }
 
         function enterChatRoom(roomId, otherNick) {
-            if (lobbyRetryTimer) {
-                clearTimeout(lobbyRetryTimer);
-                lobbyRetryTimer = null;
-            }
             if (lobbyChannel && supabaseClient) {
                 try {
                     supabaseClient.removeChannel(lobbyChannel);
@@ -763,10 +754,6 @@
         }
 
         function cleanupChannels() {
-            if (lobbyRetryTimer) {
-                clearTimeout(lobbyRetryTimer);
-                lobbyRetryTimer = null;
-            }
             if (supabaseClient && lobbyChannel) {
                 try {
                     supabaseClient.removeChannel(lobbyChannel);
@@ -809,8 +796,10 @@
         });
 
         document.addEventListener("visibilitychange", function() {
-            if (document.visibilityState === "visible" && supabaseClient) {
-                startOnlinePresence();
+            if (document.visibilityState === "visible" && supabaseClient && currentRtStatus === "SUBSCRIBED") {
+                if (presenceChannel) {
+                    presenceChannel.track({ onlineAt: Date.now() }).catch(function() {});
+                }
                 if (roomChannel && !isChatEnded) {
                     roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
                 }
