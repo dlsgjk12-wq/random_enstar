@@ -89,7 +89,7 @@
             <div class="space-y-1">
                 <p id="matchingMyUnit" class="text-xs font-extrabold text-sky-700"></p>
                 <h2 id="matchingHeading" class="text-sm font-extrabold text-slate-800">매칭할 트친을 기다리는 중이에요...</h2>
-                <p id="matchingSubheading" class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다.</p>
+                <p id="matchingSubheading" class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.</p>
             </div>
             <button type="button" id="cancelMatchBtn" onclick="cancelMatching()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs transition">
                 매칭 취소
@@ -102,7 +102,7 @@
             <div class="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                        <span id="partnerStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
                         <h2 id="partnerNickHeader" class="text-xs font-extrabold text-slate-800 truncate">상대방 P</h2>
                     </div>
                     <p id="myNickSubHeader" class="text-[10px] font-semibold text-sky-600 truncate mt-0.5"></p>
@@ -178,13 +178,14 @@
                 noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
                 matchingUnitPrefix: "선택 유닛: ",
                 matchingHeading: "매칭할 트친을 기다리는 중이에요...",
-                matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다.",
+                matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
                 cancelMatch: "매칭 취소",
                 defaultPartner: "상대방 P",
                 myNickPrefix: "내 닉네임: ",
                 leaveRoom: "나가기",
                 connectedSuffix: "님과 연결되었어요!",
-                partnerLeft: "상대방이 대화방을 나갔어요.",
+                roomEtiquetteTip: "답장이 없거나 불편한 대화가 이어지면 언제든 나가기를 눌러 새 상대를 찾아보세요.",
+                partnerLeft: "상대방이 대화방을 나갔거나 연결이 끊겼어요.",
                 chatEnded: "대화가 종료되었어요.",
                 rematch: "새 트친 찾기",
                 changeUnit: "유닛 변경",
@@ -205,13 +206,14 @@
                 noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
                 matchingUnitPrefix: "選択ユニット: ",
                 matchingHeading: "マッチング相手を待っています...",
-                matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。",
+                matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
                 cancelMatch: "キャンセル",
                 defaultPartner: "相手 P",
                 myNickPrefix: "自分の表示名: ",
                 leaveRoom: "退室",
                 connectedSuffix: "さんとつながりました！",
-                partnerLeft: "相手がトークルームから退出しました。",
+                roomEtiquetteTip: "返信が来ない場合や不快なメッセージがあった場合は、いつでも退室して新しい相手を探せます。",
+                partnerLeft: "相手がトークルームから退出したか、接続が切れました。",
                 chatEnded: "トークが終了しました。",
                 rematch: "新しい相手を探す",
                 changeUnit: "ユニット変更",
@@ -232,13 +234,14 @@
                 noServerNotice: "Connection is being initialized. Please try again in a moment.",
                 matchingUnitPrefix: "Selected Unit: ",
                 matchingHeading: "Waiting for a P to match...",
-                matchingSubheading: "You will be connected as soon as another user starts matching.",
+                matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
                 cancelMatch: "Cancel",
                 defaultPartner: "Partner P",
                 myNickPrefix: "My Name: ",
                 leaveRoom: "Leave",
                 connectedSuffix: " connected!",
-                partnerLeft: "Your partner left the room.",
+                roomEtiquetteTip: "If there is no reply or you feel uncomfortable, tap Leave anytime to find another P.",
+                partnerLeft: "Your partner left the room or lost connection.",
                 chatEnded: "Chat ended.",
                 rematch: "Find New P",
                 changeUnit: "Change Unit",
@@ -259,7 +262,10 @@
         var roomChannel = null;
         var currentRoomId = null;
         var partnerNickname = "";
+        var partnerJoinedRoom = false;
         var isChatEnded = false;
+        var presenceRetryTimer = null;
+        var lobbyRetryTimer = null;
 
         function t(key, arg) {
             var dict = I18N[currentLang] || I18N.ko;
@@ -284,6 +290,14 @@
             if (el) {
                 el.textContent = t("onlineCount", onlineUserCount);
             }
+        }
+
+        function updatePartnerStatusIndicator(active) {
+            var dot = document.getElementById("partnerStatusDot");
+            if (!dot) return;
+            dot.className = active
+                ? "w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+                : "w-2 h-2 rounded-full bg-slate-300 shrink-0";
         }
 
         function applyLanguageTexts() {
@@ -377,7 +391,29 @@
             document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
         }
 
+        function schedulePresenceRetry() {
+            if (presenceRetryTimer) {
+                clearTimeout(presenceRetryTimer);
+            }
+            presenceRetryTimer = setTimeout(function() {
+                startOnlinePresence();
+            }, 2500);
+        }
+
+        function syncOnlineCountFromChannel() {
+            if (!presenceChannel) return;
+            var state = presenceChannel.presenceState();
+            var count = Object.keys(state).length;
+            onlineUserCount = count > 0 ? count : 1;
+            updateOnlineCountDisplay();
+        }
+
         function startOnlinePresence() {
+            if (presenceRetryTimer) {
+                clearTimeout(presenceRetryTimer);
+                presenceRetryTimer = null;
+            }
+
             if (!supabaseClient) {
                 onlineUserCount = 0;
                 updateOnlineCountDisplay();
@@ -385,7 +421,9 @@
             }
 
             if (presenceChannel) {
-                supabaseClient.removeChannel(presenceChannel);
+                try {
+                    supabaseClient.removeChannel(presenceChannel);
+                } catch (e) {}
                 presenceChannel = null;
             }
 
@@ -395,13 +433,23 @@
 
             presenceChannel
                 .on("presence", { event: "sync" }, function() {
-                    var state = presenceChannel.presenceState();
-                    onlineUserCount = Object.keys(state).length;
-                    updateOnlineCountDisplay();
+                    syncOnlineCountFromChannel();
+                })
+                .on("presence", { event: "join" }, function() {
+                    syncOnlineCountFromChannel();
+                })
+                .on("presence", { event: "leave" }, function() {
+                    syncOnlineCountFromChannel();
                 })
                 .subscribe(function(status) {
                     if (status === "SUBSCRIBED") {
-                        presenceChannel.track({ onlineAt: Date.now() });
+                        presenceChannel.track({ onlineAt: Date.now() }).then(function() {
+                            syncOnlineCountFromChannel();
+                        }).catch(function() {
+                            schedulePresenceRetry();
+                        });
+                    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+                        schedulePresenceRetry();
                     }
                 });
         }
@@ -433,41 +481,45 @@
                 config: { presence: { key: myClientId } }
             });
 
+            function tryMatchPeers() {
+                if (matched || !lobbyChannel) return;
+                var state = lobbyChannel.presenceState();
+                var peers = [];
+
+                Object.keys(state).forEach(function(key) {
+                    if (key !== myClientId && state[key] && state[key][0]) {
+                        peers.push({
+                            id: key,
+                            nickname: state[key][0].nickname || t("defaultPartner")
+                        });
+                    }
+                });
+
+                if (peers.length > 0) {
+                    peers.sort(function(a, b) { return a.id.localeCompare(b.id); });
+                    var target = peers[0];
+                    if (myClientId < target.id) {
+                        matched = true;
+                        var newRoomId = "room-" + myClientId + "-" + target.id + "-" + Date.now();
+                        lobbyChannel.send({
+                            type: "broadcast",
+                            event: "match_found",
+                            payload: {
+                                roomId: newRoomId,
+                                aId: myClientId,
+                                aNick: myNickname,
+                                bId: target.id,
+                                bNick: target.nickname
+                            }
+                        });
+                        enterChatRoom(newRoomId, target.nickname);
+                    }
+                }
+            }
+
             lobbyChannel
                 .on("presence", { event: "sync" }, function() {
-                    if (matched) return;
-                    var state = lobbyChannel.presenceState();
-                    var peers = [];
-
-                    Object.keys(state).forEach(function(key) {
-                        if (key !== myClientId && state[key] && state[key][0]) {
-                            peers.push({
-                                id: key,
-                                nickname: state[key][0].nickname || t("defaultPartner")
-                            });
-                        }
-                    });
-
-                    if (peers.length > 0) {
-                        peers.sort(function(a, b) { return a.id.localeCompare(b.id); });
-                        var target = peers[0];
-                        if (myClientId < target.id) {
-                            matched = true;
-                            var newRoomId = "room-" + myClientId + "-" + target.id + "-" + Date.now();
-                            lobbyChannel.send({
-                                type: "broadcast",
-                                event: "match_found",
-                                payload: {
-                                    roomId: newRoomId,
-                                    aId: myClientId,
-                                    aNick: myNickname,
-                                    bId: target.id,
-                                    bNick: target.nickname
-                                }
-                            });
-                            enterChatRoom(newRoomId, target.nickname);
-                        }
-                    }
+                    tryMatchPeers();
                 })
                 .on("broadcast", { event: "match_found" }, function(msg) {
                     if (matched) return;
@@ -479,19 +531,35 @@
                 })
                 .subscribe(function(status) {
                     if (status === "SUBSCRIBED") {
-                        lobbyChannel.track({ nickname: myNickname, joinedAt: Date.now() });
+                        lobbyChannel.track({ nickname: myNickname, joinedAt: Date.now() }).then(function() {
+                            tryMatchPeers();
+                        });
+                    } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !matched && currentRoomId === null) {
+                        if (lobbyRetryTimer) clearTimeout(lobbyRetryTimer);
+                        lobbyRetryTimer = setTimeout(function() {
+                            if (!matched && document.getElementById("matchingView") && !document.getElementById("matchingView").classList.contains("hidden")) {
+                                joinRealtimeQueue();
+                            }
+                        }, 2500);
                     }
                 });
         }
 
         function enterChatRoom(roomId, otherNick) {
+            if (lobbyRetryTimer) {
+                clearTimeout(lobbyRetryTimer);
+                lobbyRetryTimer = null;
+            }
             if (lobbyChannel && supabaseClient) {
-                supabaseClient.removeChannel(lobbyChannel);
+                try {
+                    supabaseClient.removeChannel(lobbyChannel);
+                } catch (e) {}
                 lobbyChannel = null;
             }
 
             currentRoomId = roomId;
             partnerNickname = otherNick;
+            partnerJoinedRoom = false;
             isChatEnded = false;
 
             document.getElementById("partnerNickHeader").textContent = partnerNickname;
@@ -500,26 +568,50 @@
             document.getElementById("chatEndedBar").classList.add("hidden");
             document.getElementById("chatInput").disabled = false;
             document.getElementById("sendMsgBtn").disabled = false;
+            updatePartnerStatusIndicator(true);
 
             switchScreen("chat");
             appendSystemMessage(partnerNickname + t("connectedSuffix"));
+            appendSystemMessage(t("roomEtiquetteTip"));
 
             if (supabaseClient) {
-                roomChannel = supabaseClient.channel(roomId);
+                roomChannel = supabaseClient.channel(roomId, {
+                    config: { presence: { key: myClientId } }
+                });
+
                 roomChannel
+                    .on("presence", { event: "join" }, function(payload) {
+                        if (payload && payload.key && payload.key !== myClientId) {
+                            partnerJoinedRoom = true;
+                            updatePartnerStatusIndicator(true);
+                        }
+                    })
+                    .on("presence", { event: "leave" }, function(payload) {
+                        if (payload && payload.key && payload.key !== myClientId && partnerJoinedRoom && !isChatEnded) {
+                            updatePartnerStatusIndicator(false);
+                            endChatSession(t("partnerLeft"));
+                        }
+                    })
                     .on("broadcast", { event: "chat_msg" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId) {
+                            partnerJoinedRoom = true;
+                            updatePartnerStatusIndicator(true);
                             appendChatMessage(p.senderNick || partnerNickname, p.text, false);
                         }
                     })
                     .on("broadcast", { event: "peer_left" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId && !isChatEnded) {
+                            updatePartnerStatusIndicator(false);
                             endChatSession(t("partnerLeft"));
                         }
                     })
-                    .subscribe();
+                    .subscribe(function(status) {
+                        if (status === "SUBSCRIBED" && roomChannel) {
+                            roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
+                        }
+                    });
             }
         }
 
@@ -608,15 +700,24 @@
         }
 
         function cleanupChannels() {
+            if (lobbyRetryTimer) {
+                clearTimeout(lobbyRetryTimer);
+                lobbyRetryTimer = null;
+            }
             if (supabaseClient && lobbyChannel) {
-                supabaseClient.removeChannel(lobbyChannel);
+                try {
+                    supabaseClient.removeChannel(lobbyChannel);
+                } catch (e) {}
                 lobbyChannel = null;
             }
             if (supabaseClient && roomChannel) {
-                supabaseClient.removeChannel(roomChannel);
+                try {
+                    supabaseClient.removeChannel(roomChannel);
+                } catch (e) {}
                 roomChannel = null;
             }
             currentRoomId = null;
+            partnerJoinedRoom = false;
         }
 
         function initSupabaseConfig() {
@@ -640,6 +741,15 @@
                     event: "peer_left",
                     payload: { senderId: myClientId }
                 });
+            }
+        });
+
+        document.addEventListener("visibilitychange", function() {
+            if (document.visibilityState === "visible" && supabaseClient) {
+                startOnlinePresence();
+                if (roomChannel && !isChatEnded) {
+                    roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
+                }
             }
         });
 
