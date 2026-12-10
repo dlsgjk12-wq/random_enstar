@@ -37,9 +37,9 @@
             </div>
             <div class="flex items-center shrink-0">
                 <select id="langSelect" onchange="changeLanguage(this.value)" aria-label="Language" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-50 text-slate-700 border border-slate-200 focus:outline-none focus:border-sky-300">
-                    <option value="ko">한국어</option>
-                    <option value="ja">日本語</option>
-                    <option value="en">English</option>
+                    <option value="ko">KR</option>
+                    <option value="ja">JP</option>
+                    <option value="en">EN</option>
                 </select>
             </div>
         </div>
@@ -49,11 +49,17 @@
 
         <!-- Step 1: Unit Selection Lobby -->
         <section id="lobbyView" class="bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-4">
-            <div class="space-y-1">
-                <h2 id="lobbyHeading" class="text-sm font-extrabold text-sky-950">유닛을 선택해 주세요</h2>
-                <p id="lobbySubheading" class="text-[11px] text-slate-500">
-                    유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.
-                </p>
+            <div class="flex items-start justify-between gap-2">
+                <div class="space-y-1">
+                    <h2 id="lobbyHeading" class="text-sm font-extrabold text-sky-950">유닛을 선택해 주세요</h2>
+                    <p id="lobbySubheading" class="text-[11px] text-slate-500">
+                        유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.
+                    </p>
+                </div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span id="onlineCountText" class="text-[11px] font-extrabold">현재 접속 중 0명</span>
+                </div>
             </div>
 
             <!-- Selected Unit Preview Box -->
@@ -163,6 +169,7 @@
                 htmlLang: "ko",
                 pageTitle: "랜덤 앙스타 트친 찾기",
                 appTitle: "랜덤 앙스타 트친 찾기",
+                onlineCount: function(n) { return "현재 접속 중 " + n + "명"; },
                 lobbyHeading: "유닛을 선택해 주세요",
                 lobbySubheading: '유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.',
                 selectedUnitLabel: "선택한 유닛",
@@ -189,6 +196,7 @@
                 htmlLang: "ja",
                 pageTitle: "ランダムあんスタP友達探し",
                 appTitle: "ランダムあんスタP友達探し",
+                onlineCount: function(n) { return "オンライン " + n + "人"; },
                 lobbyHeading: "ユニットを選択してください",
                 lobbySubheading: 'ユニットを選ぶとトークルームに <span class="font-bold text-sky-700">「ユニット名 P」</span> で入室します。',
                 selectedUnitLabel: "選択中のユニット",
@@ -215,6 +223,7 @@
                 htmlLang: "en",
                 pageTitle: "Random Enstars P Finder",
                 appTitle: "Random Enstars P Finder",
+                onlineCount: function(n) { return n + " online"; },
                 lobbyHeading: "Select your unit",
                 lobbySubheading: 'Once selected, you enter the room as <span class="font-bold text-sky-700">"{Unit} P"</span>.',
                 selectedUnitLabel: "Selected Unit",
@@ -240,19 +249,22 @@
         };
 
         var currentLang = "ko";
+        var onlineUserCount = 0;
         var selectedUnit = null;
         var myNickname = "";
         var myClientId = "user-" + Math.random().toString(36).slice(2, 10);
         var supabaseClient = null;
+        var presenceChannel = null;
         var lobbyChannel = null;
         var roomChannel = null;
         var currentRoomId = null;
         var partnerNickname = "";
         var isChatEnded = false;
 
-        function t(key) {
+        function t(key, arg) {
             var dict = I18N[currentLang] || I18N.ko;
-            return dict[key] !== undefined ? dict[key] : I18N.ko[key];
+            var val = dict[key] !== undefined ? dict[key] : I18N.ko[key];
+            return typeof val === "function" ? val(arg) : val;
         }
 
         function escapeHtml(str) {
@@ -265,6 +277,13 @@
 
         function formatChatNickname(unitName) {
             return unitName + " P";
+        }
+
+        function updateOnlineCountDisplay() {
+            var el = document.getElementById("onlineCountText");
+            if (el) {
+                el.textContent = t("onlineCount", onlineUserCount);
+            }
         }
 
         function applyLanguageTexts() {
@@ -296,6 +315,8 @@
             } else {
                 document.getElementById("partnerNickHeader").textContent = t("defaultPartner");
             }
+
+            updateOnlineCountDisplay();
         }
 
         function changeLanguage(lang) {
@@ -354,6 +375,35 @@
             document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
             document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
             document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
+        }
+
+        function startOnlinePresence() {
+            if (!supabaseClient) {
+                onlineUserCount = 0;
+                updateOnlineCountDisplay();
+                return;
+            }
+
+            if (presenceChannel) {
+                supabaseClient.removeChannel(presenceChannel);
+                presenceChannel = null;
+            }
+
+            presenceChannel = supabaseClient.channel("enstar-online-users", {
+                config: { presence: { key: myClientId } }
+            });
+
+            presenceChannel
+                .on("presence", { event: "sync" }, function() {
+                    var state = presenceChannel.presenceState();
+                    onlineUserCount = Object.keys(state).length;
+                    updateOnlineCountDisplay();
+                })
+                .subscribe(function(status) {
+                    if (status === "SUBSCRIBED") {
+                        presenceChannel.track({ onlineAt: Date.now() });
+                    }
+                });
         }
 
         function startMatching() {
@@ -575,8 +625,11 @@
 
             if (url && key && window.supabase) {
                 supabaseClient = window.supabase.createClient(url, key);
+                startOnlinePresence();
             } else {
                 supabaseClient = null;
+                onlineUserCount = 0;
+                updateOnlineCountDisplay();
             }
         }
 
