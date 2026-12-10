@@ -269,6 +269,7 @@
         };
 
         var currentLang = "ko";
+        var currentScreen = "lobby";
         var onlineUserCount = 0;
         var isRealtimeReady = false;
         var selectedUnit = null;
@@ -462,6 +463,7 @@
         }
 
         function switchScreen(screen) {
+            currentScreen = screen;
             document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
             document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
             document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
@@ -478,6 +480,17 @@
             }
         }
 
+        function stopOnlinePresence() {
+            clearPresenceTimers();
+            isRealtimeReady = false;
+            if (presenceChannel && supabaseClient) {
+                try {
+                    supabaseClient.removeChannel(presenceChannel);
+                } catch (e) {}
+                presenceChannel = null;
+            }
+        }
+
         function schedulePresenceFollowupSyncs() {
             clearPresenceTimers();
             [1000, 2500, 5000].forEach(function(delayMs) {
@@ -489,7 +502,7 @@
         }
 
         function syncOnlineCountFromChannel() {
-            if (!presenceChannel) return;
+            if (!presenceChannel || currentScreen !== "lobby") return;
             var state = presenceChannel.presenceState();
             var count = Object.keys(state).length;
             if (count > 0 || isRealtimeReady) {
@@ -499,22 +512,16 @@
         }
 
         function startOnlinePresence() {
-            clearPresenceTimers();
+            stopOnlinePresence();
 
-            if (!supabaseClient) {
-                isRealtimeReady = false;
-                onlineUserCount = 0;
-                updateOnlineCountDisplay();
+            if (currentScreen !== "lobby") {
                 return;
             }
 
-            isRealtimeReady = false;
-
-            if (presenceChannel) {
-                try {
-                    supabaseClient.removeChannel(presenceChannel);
-                } catch (e) {}
-                presenceChannel = null;
+            if (!supabaseClient) {
+                onlineUserCount = 0;
+                updateOnlineCountDisplay();
+                return;
             }
 
             presenceChannel = supabaseClient.channel("enstar-online-users", {
@@ -532,6 +539,10 @@
                     syncOnlineCountFromChannel();
                 })
                 .subscribe(function(status) {
+                    if (currentScreen !== "lobby") {
+                        stopOnlinePresence();
+                        return;
+                    }
                     if (status === "SUBSCRIBED") {
                         isRealtimeReady = true;
                         presenceRetryCount = 0;
@@ -544,10 +555,12 @@
                         });
                     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
                         isRealtimeReady = false;
-                        if (presenceRetryCount < 2) {
+                        if (presenceRetryCount < 1 && currentScreen === "lobby") {
                             presenceRetryCount += 1;
                             presenceRetryTimer = setTimeout(function() {
-                                startOnlinePresence();
+                                if (currentScreen === "lobby") {
+                                    startOnlinePresence();
+                                }
                             }, 2500);
                         }
                     }
@@ -561,21 +574,18 @@
                 return;
             }
 
-            if (!isRealtimeReady) {
-                setLobbyNotice(t("rtErrorNotice"));
-                return;
-            }
-
             setLobbyNotice("");
             myNickname = formatChatNickname(selectedUnit);
             document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + selectedUnit;
             switchScreen("matching");
+            stopOnlinePresence();
             joinRealtimeQueue();
         }
 
         function cancelMatching() {
             cleanupChannels();
             switchScreen("lobby");
+            startOnlinePresence();
         }
 
         function joinRealtimeQueue() {
@@ -587,7 +597,7 @@
             });
 
             function tryMatchPeers() {
-                if (matched || !lobbyChannel) return;
+                if (matched || !lobbyChannel || currentScreen !== "matching") return;
                 var state = lobbyChannel.presenceState();
                 var peers = [];
 
@@ -642,6 +652,7 @@
                     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
                         cleanupChannels();
                         switchScreen("lobby");
+                        startOnlinePresence();
                         setLobbyNotice(t("rtErrorNotice"));
                     }
                 });
@@ -649,6 +660,7 @@
 
         function enterChatRoom(roomId, otherNick) {
             clearPartnerLeaveGraceTimer();
+            stopOnlinePresence();
             if (lobbyChannel && supabaseClient) {
                 try {
                     supabaseClient.removeChannel(lobbyChannel);
@@ -825,6 +837,7 @@
         function backToLobby() {
             cleanupChannels();
             switchScreen("lobby");
+            startOnlinePresence();
         }
 
         function cleanupChannels() {
@@ -872,13 +885,15 @@
 
         document.addEventListener("visibilitychange", function() {
             if (document.visibilityState === "visible" && supabaseClient) {
-                if (isRealtimeReady && presenceChannel) {
-                    presenceChannel.track({ onlineAt: Date.now() }).then(function() {
-                        syncOnlineCountFromChannel();
-                        schedulePresenceFollowupSyncs();
-                    }).catch(function() {});
-                } else {
-                    startOnlinePresence();
+                if (currentScreen === "lobby") {
+                    if (isRealtimeReady && presenceChannel) {
+                        presenceChannel.track({ onlineAt: Date.now() }).then(function() {
+                            syncOnlineCountFromChannel();
+                            schedulePresenceFollowupSyncs();
+                        }).catch(function() {});
+                    } else {
+                        startOnlinePresence();
+                    }
                 }
                 if (roomChannel && !isChatEnded) {
                     clearPartnerLeaveGraceTimer();
