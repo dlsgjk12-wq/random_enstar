@@ -269,6 +269,7 @@
         var partnerNickname = "";
         var partnerJoinedRoom = false;
         var isChatEnded = false;
+        var presenceSyncTimer = null;
 
         function t(key, arg) {
             var dict = I18N[currentLang] || I18N.ko;
@@ -402,6 +403,11 @@
         }
 
         function startOnlinePresence() {
+            if (presenceSyncTimer) {
+                clearTimeout(presenceSyncTimer);
+                presenceSyncTimer = null;
+            }
+
             if (!supabaseClient) {
                 isRealtimeReady = false;
                 onlineUserCount = 0;
@@ -438,6 +444,9 @@
                         setLobbyNotice("");
                         presenceChannel.track({ onlineAt: Date.now() }).then(function() {
                             syncOnlineCountFromChannel();
+                            presenceSyncTimer = setTimeout(function() {
+                                syncOnlineCountFromChannel();
+                            }, 1200);
                         }).catch(function() {});
                     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
                         isRealtimeReady = false;
@@ -732,7 +741,9 @@
         document.addEventListener("visibilitychange", function() {
             if (document.visibilityState === "visible" && supabaseClient && isRealtimeReady) {
                 if (presenceChannel) {
-                    presenceChannel.track({ onlineAt: Date.now() }).catch(function() {});
+                    presenceChannel.track({ onlineAt: Date.now() }).then(function() {
+                        syncOnlineCountFromChannel();
+                    }).catch(function() {});
                 }
                 if (roomChannel && !isChatEnded) {
                     roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
