@@ -286,6 +286,7 @@
         var presenceRetryTimer = null;
         var presenceRetryCount = 0;
         var partnerTypingHideTimer = null;
+        var partnerLeaveGraceTimer = null;
         var lastTypingSentAt = 0;
 
         function t(key, arg) {
@@ -319,6 +320,13 @@
             dot.className = active
                 ? "w-2 h-2 rounded-full bg-emerald-400 shrink-0"
                 : "w-2 h-2 rounded-full bg-slate-300 shrink-0";
+        }
+
+        function clearPartnerLeaveGraceTimer() {
+            if (partnerLeaveGraceTimer) {
+                clearTimeout(partnerLeaveGraceTimer);
+                partnerLeaveGraceTimer = null;
+            }
         }
 
         function showPartnerTyping(isTyping) {
@@ -640,6 +648,7 @@
         }
 
         function enterChatRoom(roomId, otherNick) {
+            clearPartnerLeaveGraceTimer();
             if (lobbyChannel && supabaseClient) {
                 try {
                     supabaseClient.removeChannel(lobbyChannel);
@@ -675,20 +684,30 @@
                 roomChannel
                     .on("presence", { event: "join" }, function(payload) {
                         if (payload && payload.key && payload.key !== myClientId) {
+                            clearPartnerLeaveGraceTimer();
                             partnerJoinedRoom = true;
                             updatePartnerStatusIndicator(true);
                         }
                     })
                     .on("presence", { event: "leave" }, function(payload) {
                         if (payload && payload.key && payload.key !== myClientId && partnerJoinedRoom && !isChatEnded) {
-                            showPartnerTyping(false);
-                            updatePartnerStatusIndicator(false);
-                            endChatSession(t("partnerLeft"));
+                            clearPartnerLeaveGraceTimer();
+                            partnerLeaveGraceTimer = setTimeout(function() {
+                                if (isChatEnded || !roomChannel) return;
+                                var state = roomChannel.presenceState();
+                                var stillPresent = Object.keys(state).some(function(k) { return k !== myClientId; });
+                                if (!stillPresent) {
+                                    showPartnerTyping(false);
+                                    updatePartnerStatusIndicator(false);
+                                    endChatSession(t("partnerLeft"));
+                                }
+                            }, 2500);
                         }
                     })
                     .on("broadcast", { event: "typing_status" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
                             partnerJoinedRoom = true;
                             updatePartnerStatusIndicator(true);
                             showPartnerTyping(Boolean(p.isTyping));
@@ -697,6 +716,7 @@
                     .on("broadcast", { event: "chat_msg" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId) {
+                            clearPartnerLeaveGraceTimer();
                             partnerJoinedRoom = true;
                             showPartnerTyping(false);
                             updatePartnerStatusIndicator(true);
@@ -706,6 +726,7 @@
                     .on("broadcast", { event: "peer_left" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
                             showPartnerTyping(false);
                             updatePartnerStatusIndicator(false);
                             endChatSession(t("partnerLeft"));
@@ -775,6 +796,7 @@
         }
 
         function endChatSession(reasonText) {
+            clearPartnerLeaveGraceTimer();
             isChatEnded = true;
             showPartnerTyping(false);
             appendSystemMessage(reasonText);
@@ -806,6 +828,7 @@
         }
 
         function cleanupChannels() {
+            clearPartnerLeaveGraceTimer();
             showPartnerTyping(false);
             if (supabaseClient && lobbyChannel) {
                 try {
@@ -858,6 +881,7 @@
                     startOnlinePresence();
                 }
                 if (roomChannel && !isChatEnded) {
+                    clearPartnerLeaveGraceTimer();
                     roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
                 }
             }
