@@ -14,7 +14,7 @@
             touch-action: manipulation;
         }
         .soft-card {
-            box-shadow: 0 3px 14px 0 rgba(56, 189, 148, 0.1);
+            box-shadow: 0 3px 14px 0 rgba(56, 189, 248, 0.1);
         }
         @keyframes pulseRing {
             0%, 100% { transform: scale(1); opacity: 0.9; }
@@ -52,9 +52,9 @@
         <section id="lobbyView" class="bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-4">
             <div class="flex items-start justify-between gap-2">
                 <div class="space-y-1">
-                    <h2 id="lobbyHeading" class="text-sm font-extrabold text-sky-950">유닛을 선택해 주세요</h2>
+                    <h2 id="lobbyHeading" class="text-sm font-extrabold text-sky-950">유닛을 선택해 주세요 (선택 사항 · 최대 2개)</h2>
                     <p id="lobbySubheading" class="text-[11px] text-slate-500">
-                        유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.
+                        선택하지 않고 바로 시작하면 <span class="font-bold text-sky-700">「앙스타 P」</span>로 입장해요.
                     </p>
                 </div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 shrink-0">
@@ -64,19 +64,19 @@
             </div>
 
             <!-- Selected Unit Preview Box -->
-            <div class="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-between">
-                <span id="selectedUnitLabel" class="text-[11px] font-bold text-slate-500">선택한 유닛</span>
-                <span id="unitPreview" class="text-xs font-extrabold text-sky-800 bg-white px-2.5 py-1 rounded-lg border border-sky-200/70">
-                    선택 안 됨
+            <div class="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span id="selectedUnitLabel" class="text-[11px] font-bold text-slate-500 shrink-0">대화방 닉네임</span>
+                <span id="unitPreview" class="text-xs font-extrabold text-sky-800 bg-white px-2.5 py-1 rounded-lg border border-sky-200/70 truncate">
+                    앙스타 P
                 </span>
             </div>
 
-            <!-- 16 Logo Units Grid -->
+            <!-- Units Grid -->
             <div id="unitGrid" class="grid grid-cols-2 gap-2"></div>
 
             <p id="lobbyNotice" class="hidden text-[11px] font-bold text-rose-500 text-center"></p>
 
-            <button type="button" id="startMatchBtn" onclick="startMatching()" disabled class="w-full py-3 rounded-xl bg-slate-200 text-slate-400 font-extrabold text-xs transition flex items-center justify-center gap-2 cursor-not-allowed">
+            <button type="button" id="startMatchBtn" onclick="startMatching()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer">
                 <i class="fa-solid fa-shuffle text-[11px]"></i>
                 <span id="startMatchLabel">랜덤 트친 찾기</span>
             </button>
@@ -173,8 +173,11 @@
             "Knights",
             "Switch",
             "MaM",
-            "Special for Princess!"
+            "Special for Princess!",
+            "Jin & Akiomi"
         ];
+
+        var MAX_SELECTED_UNITS = 2;
 
         var I18N = {
             ko: {
@@ -182,14 +185,14 @@
                 pageTitle: "랜덤 앙스타 트친 찾기",
                 appTitle: "랜덤 앙스타 트친 찾기",
                 onlineCount: function(n) { return "현재 접속 중 " + n + "명"; },
-                lobbyHeading: "유닛을 선택해 주세요",
-                lobbySubheading: '유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.',
-                selectedUnitLabel: "선택한 유닛",
-                unselected: "선택 안 됨",
+                lobbyHeading: "유닛을 선택해 주세요 (선택 사항 · 최대 2개)",
+                lobbySubheading: '선택하지 않고 바로 시작하면 <span class="font-bold text-sky-700">「앙스타 P」</span>로 입장해요.',
+                selectedUnitLabel: "대화방 닉네임",
+                defaultMyNick: "앙스타 P",
                 startMatch: "랜덤 트친 찾기",
                 noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
                 rtErrorNotice: "접속 한도로 인해 연결이 지연되고 있어요. 자리가 나는 대로 다시 매칭을 시도해 주세요.",
-                matchingUnitPrefix: "선택 유닛: ",
+                matchingUnitPrefix: "입장 닉네임: ",
                 matchingHeading: "매칭할 트친을 기다리는 중이에요...",
                 matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
                 capacityQueueNotice: "접속 한도로 인해 매칭이 잠시 지연되고 있어요. 자리가 나는 대로 매칭을 이어갈게요.",
@@ -214,14 +217,14 @@
                 pageTitle: "ランダムあんスタP友達探し",
                 appTitle: "ランダムあんスタP友達探し",
                 onlineCount: function(n) { return "オンライン " + n + "人"; },
-                lobbyHeading: "ユニットを選択してください",
-                lobbySubheading: 'ユニットを選ぶとトークルームに <span class="font-bold text-sky-700">「ユニット名 P」</span> で入室します。',
-                selectedUnitLabel: "選択中のユニット",
-                unselected: "未選択",
+                lobbyHeading: "ユニットを選択してください（任意・最大2つ）",
+                lobbySubheading: '選択せずにそのまま始めると <span class="font-bold text-sky-700">「あんスタ P」</span> で入室します。',
+                selectedUnitLabel: "トークルーム表示名",
+                defaultMyNick: "あんスタ P",
                 startMatch: "ランダムP友達探し",
                 noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
                 rtErrorNotice: "接続上限の影響で接続が遅れています。空きが出次第、再マッチングをお試しください。",
-                matchingUnitPrefix: "選択ユニット: ",
+                matchingUnitPrefix: "表示名: ",
                 matchingHeading: "マッチング相手を待っています...",
                 matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
                 capacityQueueNotice: "同時接続上限の影響でマッチングが一時的に遅れています。空きが出次第つなぎます。",
@@ -246,14 +249,14 @@
                 pageTitle: "Random Enstars P Finder",
                 appTitle: "Random Enstars P Finder",
                 onlineCount: function(n) { return n + " online"; },
-                lobbyHeading: "Select your unit",
-                lobbySubheading: 'Once selected, you enter the room as <span class="font-bold text-sky-700">"{Unit} P"</span>.',
-                selectedUnitLabel: "Selected Unit",
-                unselected: "None",
+                lobbyHeading: "Select units (Optional · Max 2)",
+                lobbySubheading: 'Start without selecting to enter as <span class="font-bold text-sky-700">"Enstars P"</span>.',
+                selectedUnitLabel: "Room Nickname",
+                defaultMyNick: "Enstars P",
                 startMatch: "Find Random P",
                 noServerNotice: "Connection is being initialized. Please try again in a moment.",
                 rtErrorNotice: "Matching is delayed due to the connection limit. Please try again as slots open up.",
-                matchingUnitPrefix: "Selected Unit: ",
+                matchingUnitPrefix: "Nickname: ",
                 matchingHeading: "Waiting for a P to match...",
                 matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
                 capacityQueueNotice: "Matching is temporarily delayed due to the concurrent connection limit. We will connect you as spots open.",
@@ -279,7 +282,7 @@
         var currentScreen = "lobby";
         var onlineUserCount = 0;
         var isRealtimeReady = false;
-        var selectedUnit = null;
+        var selectedUnits = [];
         var myNickname = "";
         var myClientId = "user-" + Math.random().toString(36).slice(2, 10);
         var supabaseClient = null;
@@ -314,8 +317,24 @@
                 .replace(/"/g, '&quot;');
         }
 
-        function formatChatNickname(unitName) {
-            return unitName + " P";
+        function formatSelectedLabel(units) {
+            if (!units || units.length === 0) return "";
+            return units.join(" · ");
+        }
+
+        function formatChatNickname(unitsOrLabel) {
+            var label = Array.isArray(unitsOrLabel) ? formatSelectedLabel(unitsOrLabel) : String(unitsOrLabel || "");
+            if (!label) return t("defaultMyNick");
+            return label + " P";
+        }
+
+        function syncSelectionStateUI() {
+            myNickname = formatChatNickname(selectedUnits);
+
+            var previewEl = document.getElementById("unitPreview");
+            if (previewEl) {
+                previewEl.textContent = myNickname;
+            }
         }
 
         function setMatchingCapacityNotice(msg) {
@@ -423,7 +442,6 @@
             document.getElementById("lobbyHeading").textContent = t("lobbyHeading");
             document.getElementById("lobbySubheading").innerHTML = t("lobbySubheading");
             document.getElementById("selectedUnitLabel").textContent = t("selectedUnitLabel");
-            document.getElementById("unitPreview").textContent = selectedUnit ? selectedUnit : t("unselected");
             document.getElementById("startMatchLabel").textContent = t("startMatch");
             document.getElementById("matchingHeading").textContent = t("matchingHeading");
             document.getElementById("matchingSubheading").textContent = t("matchingSubheading");
@@ -441,11 +459,11 @@
                 capEl.textContent = t("capacityQueueNotice");
             }
 
-            if (selectedUnit) {
-                myNickname = formatChatNickname(selectedUnit);
-                document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + selectedUnit;
-                document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
-            }
+            syncSelectionStateUI();
+
+            document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
+            document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
+
             if (partnerNickname) {
                 document.getElementById("partnerNickHeader").textContent = partnerNickname;
             } else {
@@ -478,7 +496,10 @@
             var html = "";
 
             LOGO_UNITS.forEach(function(unit) {
-                var isSelected = selectedUnit === unit;
+                var idx = selectedUnits.indexOf(unit);
+                var isSelected = idx !== -1;
+                var badgeText = isSelected ? (idx + 1) : "";
+
                 html +=
                     '<button type="button" onclick="selectUnit(\'' + unit.replace(/'/g, "\\'") + '\')" class="px-3.5 py-2.5 rounded-xl border text-left transition flex items-center justify-between ' +
                     (isSelected
@@ -486,7 +507,9 @@
                         : 'bg-sky-50/40 hover:bg-sky-50 text-slate-700 border-sky-100') +
                     '">' +
                         '<span class="text-xs font-extrabold truncate">' + escapeHtml(unit) + '</span>' +
-                        (isSelected ? '<i class="fa-solid fa-check text-[10px] text-white shrink-0 ml-1"></i>' : '') +
+                        (isSelected
+                            ? '<span class="ml-1.5 inline-flex items-center gap-1 shrink-0 text-[10px] font-extrabold bg-white/20 px-1.5 py-0.5 rounded-md">' + badgeText + ' <i class="fa-solid fa-check text-[9px]"></i></span>'
+                            : '') +
                     '</button>';
             });
 
@@ -494,16 +517,19 @@
         }
 
         function selectUnit(unit) {
-            selectedUnit = unit;
-            myNickname = formatChatNickname(unit);
             setLobbyNotice("");
+            var existingIdx = selectedUnits.indexOf(unit);
 
-            document.getElementById("unitPreview").textContent = unit;
+            if (existingIdx !== -1) {
+                selectedUnits.splice(existingIdx, 1);
+            } else {
+                if (selectedUnits.length >= MAX_SELECTED_UNITS) {
+                    selectedUnits.shift();
+                }
+                selectedUnits.push(unit);
+            }
 
-            var startBtn = document.getElementById("startMatchBtn");
-            startBtn.disabled = false;
-            startBtn.className = "w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer";
-
+            syncSelectionStateUI();
             renderUnitButtons();
         }
 
@@ -613,7 +639,6 @@
         }
 
         function startMatching() {
-            if (!selectedUnit) return;
             if (!supabaseClient) {
                 setLobbyNotice(t("noServerNotice"));
                 return;
@@ -621,8 +646,8 @@
 
             setLobbyNotice("");
             setMatchingCapacityNotice("");
-            myNickname = formatChatNickname(selectedUnit);
-            document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + selectedUnit;
+            myNickname = formatChatNickname(selectedUnits);
+            document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
             switchScreen("matching");
             stopOnlinePresence();
             joinRealtimeQueue();
