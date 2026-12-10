@@ -116,6 +116,16 @@
             <!-- Messages Scroll Area -->
             <div id="chatMessages" class="flex-1 p-3.5 space-y-2.5 overflow-y-auto bg-[#f8fbff]"></div>
 
+            <!-- Partner Typing Indicator -->
+            <div id="typingIndicatorBar" class="hidden px-4 py-1.5 bg-[#f8fbff] border-t border-sky-100/70 flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-0.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 0ms;"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 150ms;"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 300ms;"></span>
+                </span>
+                <span id="typingIndicatorText" class="text-[11px] font-bold text-sky-600">입력 중...</span>
+            </div>
+
             <!-- Ended Banner (Shown when partner leaves) -->
             <div id="chatEndedBar" class="hidden px-4 py-3 bg-sky-50 border-t border-sky-100 flex items-center justify-between gap-2">
                 <span id="chatEndedText" class="text-xs font-bold text-slate-600">대화가 종료되었어요.</span>
@@ -131,7 +141,7 @@
 
             <!-- Chat Input Form -->
             <form id="chatInputForm" onsubmit="handleSendMessage(event)" class="p-2.5 border-t border-sky-100 bg-white flex items-center gap-2">
-                <input type="text" id="chatInput" maxlength="300" autocomplete="off" placeholder="메시지를 입력하세요..." class="flex-1 border border-sky-100 rounded-xl px-3.5 py-2.5 text-[16px] sm:text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300">
+                <input type="text" id="chatInput" maxlength="300" autocomplete="off" oninput="handleChatInputTyping()" placeholder="메시지를 입력하세요..." class="flex-1 border border-sky-100 rounded-xl px-3.5 py-2.5 text-[16px] sm:text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300">
                 <button type="submit" id="sendMsgBtn" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition shrink-0">
                     전송
                 </button>
@@ -187,6 +197,7 @@
                 leaveRoom: "나가기",
                 connectedSuffix: "님과 연결되었어요!",
                 roomEtiquetteTip: "답장이 없거나 불편한 대화가 이어지면 언제든 나가기를 눌러 새 상대를 찾아보세요.",
+                typingText: "상대방이 입력 중...",
                 partnerLeft: "상대방이 대화방을 나갔거나 연결이 끊겼어요.",
                 chatEnded: "대화가 종료되었어요.",
                 rematch: "새 트친 찾기",
@@ -216,6 +227,7 @@
                 leaveRoom: "退室",
                 connectedSuffix: "さんとつながりました！",
                 roomEtiquetteTip: "返信が来ない場合や不快なメッセージがあった場合は、いつでも退室して新しい相手を探せます。",
+                typingText: "相手が入力中...",
                 partnerLeft: "相手がトークルームから退出したか、接続が切れました。",
                 chatEnded: "トークが終了しました。",
                 rematch: "新しい相手を探す",
@@ -245,6 +257,7 @@
                 leaveRoom: "Leave",
                 connectedSuffix: " connected!",
                 roomEtiquetteTip: "If there is no reply or you feel uncomfortable, tap Leave anytime to find another P.",
+                typingText: "Partner is typing...",
                 partnerLeft: "Your partner left the room or lost connection.",
                 chatEnded: "Chat ended.",
                 rematch: "Find New P",
@@ -269,7 +282,11 @@
         var partnerNickname = "";
         var partnerJoinedRoom = false;
         var isChatEnded = false;
-        var presenceSyncTimer = null;
+        var presenceSyncTimers = [];
+        var presenceRetryTimer = null;
+        var presenceRetryCount = 0;
+        var partnerTypingHideTimer = null;
+        var lastTypingSentAt = 0;
 
         function t(key, arg) {
             var dict = I18N[currentLang] || I18N.ko;
@@ -304,6 +321,52 @@
                 : "w-2 h-2 rounded-full bg-slate-300 shrink-0";
         }
 
+        function showPartnerTyping(isTyping) {
+            var bar = document.getElementById("typingIndicatorBar");
+            var textEl = document.getElementById("typingIndicatorText");
+            if (!bar || !textEl) return;
+
+            if (partnerTypingHideTimer) {
+                clearTimeout(partnerTypingHideTimer);
+                partnerTypingHideTimer = null;
+            }
+
+            if (isTyping && !isChatEnded) {
+                textEl.textContent = t("typingText");
+                bar.classList.remove("hidden");
+                partnerTypingHideTimer = setTimeout(function() {
+                    bar.classList.add("hidden");
+                }, 1800);
+            } else {
+                bar.classList.add("hidden");
+            }
+        }
+
+        function sendTypingSignal(isTyping) {
+            if (!roomChannel || isChatEnded || !isTyping) return;
+            var now = Date.now();
+            if (now - lastTypingSentAt < 900) return;
+            lastTypingSentAt = now;
+
+            roomChannel.send({
+                type: "broadcast",
+                event: "typing_status",
+                payload: {
+                    senderId: myClientId,
+                    isTyping: true
+                }
+            });
+        }
+
+        function handleChatInputTyping() {
+            if (isChatEnded) return;
+            var input = document.getElementById("chatInput");
+            var val = (input && input.value ? input.value : "").trim();
+            if (val.length > 0) {
+                sendTypingSignal(true);
+            }
+        }
+
         function applyLanguageTexts() {
             document.documentElement.lang = t("htmlLang");
             document.title = t("pageTitle");
@@ -317,6 +380,7 @@
             document.getElementById("matchingSubheading").textContent = t("matchingSubheading");
             document.getElementById("cancelMatchBtn").textContent = t("cancelMatch");
             document.getElementById("leaveRoomBtn").textContent = t("leaveRoom");
+            document.getElementById("typingIndicatorText").textContent = t("typingText");
             document.getElementById("chatEndedText").textContent = t("chatEnded");
             document.getElementById("rematchBtn").textContent = t("rematch");
             document.getElementById("changeUnitBtn").textContent = t("changeUnit");
@@ -395,18 +459,39 @@
             document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
         }
 
+        function clearPresenceTimers() {
+            presenceSyncTimers.forEach(function(timerId) {
+                clearTimeout(timerId);
+            });
+            presenceSyncTimers = [];
+            if (presenceRetryTimer) {
+                clearTimeout(presenceRetryTimer);
+                presenceRetryTimer = null;
+            }
+        }
+
+        function schedulePresenceFollowupSyncs() {
+            clearPresenceTimers();
+            [1000, 2500, 5000].forEach(function(delayMs) {
+                var timerId = setTimeout(function() {
+                    syncOnlineCountFromChannel();
+                }, delayMs);
+                presenceSyncTimers.push(timerId);
+            });
+        }
+
         function syncOnlineCountFromChannel() {
             if (!presenceChannel) return;
             var state = presenceChannel.presenceState();
-            onlineUserCount = Object.keys(state).length;
-            updateOnlineCountDisplay();
+            var count = Object.keys(state).length;
+            if (count > 0 || isRealtimeReady) {
+                onlineUserCount = count;
+                updateOnlineCountDisplay();
+            }
         }
 
         function startOnlinePresence() {
-            if (presenceSyncTimer) {
-                clearTimeout(presenceSyncTimer);
-                presenceSyncTimer = null;
-            }
+            clearPresenceTimers();
 
             if (!supabaseClient) {
                 isRealtimeReady = false;
@@ -441,15 +526,22 @@
                 .subscribe(function(status) {
                     if (status === "SUBSCRIBED") {
                         isRealtimeReady = true;
+                        presenceRetryCount = 0;
                         setLobbyNotice("");
                         presenceChannel.track({ onlineAt: Date.now() }).then(function() {
                             syncOnlineCountFromChannel();
-                            presenceSyncTimer = setTimeout(function() {
-                                syncOnlineCountFromChannel();
-                            }, 1200);
-                        }).catch(function() {});
+                            schedulePresenceFollowupSyncs();
+                        }).catch(function() {
+                            schedulePresenceFollowupSyncs();
+                        });
                     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
                         isRealtimeReady = false;
+                        if (presenceRetryCount < 2) {
+                            presenceRetryCount += 1;
+                            presenceRetryTimer = setTimeout(function() {
+                                startOnlinePresence();
+                            }, 2500);
+                        }
                     }
                 });
         }
@@ -559,13 +651,16 @@
             partnerNickname = otherNick;
             partnerJoinedRoom = false;
             isChatEnded = false;
+            lastTypingSentAt = 0;
 
             document.getElementById("partnerNickHeader").textContent = partnerNickname;
             document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
             document.getElementById("chatMessages").innerHTML = "";
             document.getElementById("chatEndedBar").classList.add("hidden");
+            document.getElementById("chatInput").value = "";
             document.getElementById("chatInput").disabled = false;
             document.getElementById("sendMsgBtn").disabled = false;
+            showPartnerTyping(false);
             updatePartnerStatusIndicator(true);
 
             switchScreen("chat");
@@ -586,14 +681,24 @@
                     })
                     .on("presence", { event: "leave" }, function(payload) {
                         if (payload && payload.key && payload.key !== myClientId && partnerJoinedRoom && !isChatEnded) {
+                            showPartnerTyping(false);
                             updatePartnerStatusIndicator(false);
                             endChatSession(t("partnerLeft"));
+                        }
+                    })
+                    .on("broadcast", { event: "typing_status" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId && !isChatEnded) {
+                            partnerJoinedRoom = true;
+                            updatePartnerStatusIndicator(true);
+                            showPartnerTyping(Boolean(p.isTyping));
                         }
                     })
                     .on("broadcast", { event: "chat_msg" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId) {
                             partnerJoinedRoom = true;
+                            showPartnerTyping(false);
                             updatePartnerStatusIndicator(true);
                             appendChatMessage(p.senderNick || partnerNickname, p.text, false);
                         }
@@ -601,6 +706,7 @@
                     .on("broadcast", { event: "peer_left" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId && !isChatEnded) {
+                            showPartnerTyping(false);
                             updatePartnerStatusIndicator(false);
                             endChatSession(t("partnerLeft"));
                         }
@@ -622,6 +728,7 @@
             if (!text) return;
 
             input.value = "";
+            lastTypingSentAt = 0;
             appendChatMessage(myNickname, text, true);
 
             roomChannel.send({
@@ -669,6 +776,7 @@
 
         function endChatSession(reasonText) {
             isChatEnded = true;
+            showPartnerTyping(false);
             appendSystemMessage(reasonText);
             document.getElementById("chatEndedBar").classList.remove("hidden");
             document.getElementById("chatInput").disabled = true;
@@ -698,6 +806,7 @@
         }
 
         function cleanupChannels() {
+            showPartnerTyping(false);
             if (supabaseClient && lobbyChannel) {
                 try {
                     supabaseClient.removeChannel(lobbyChannel);
@@ -739,11 +848,14 @@
         });
 
         document.addEventListener("visibilitychange", function() {
-            if (document.visibilityState === "visible" && supabaseClient && isRealtimeReady) {
-                if (presenceChannel) {
+            if (document.visibilityState === "visible" && supabaseClient) {
+                if (isRealtimeReady && presenceChannel) {
                     presenceChannel.track({ onlineAt: Date.now() }).then(function() {
                         syncOnlineCountFromChannel();
+                        schedulePresenceFollowupSyncs();
                     }).catch(function() {});
+                } else {
+                    startOnlinePresence();
                 }
                 if (roomChannel && !isChatEnded) {
                     roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
