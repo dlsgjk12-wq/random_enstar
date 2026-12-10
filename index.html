@@ -14,7 +14,7 @@
             touch-action: manipulation;
         }
         .soft-card {
-            box-shadow: 0 3px 14px 0 rgba(56, 189, 248, 0.1);
+            box-shadow: 0 3px 14px 0 rgba(56, 189, 148, 0.1);
         }
         @keyframes pulseRing {
             0%, 100% { transform: scale(1); opacity: 0.9; }
@@ -87,10 +87,11 @@
             <div class="w-14 h-14 mx-auto rounded-full bg-sky-100 text-sky-500 flex items-center justify-center matching-pulse">
                 <i class="fa-solid fa-magnifying-glass text-lg"></i>
             </div>
-            <div class="space-y-1">
+            <div class="space-y-1.5">
                 <p id="matchingMyUnit" class="text-xs font-extrabold text-sky-700"></p>
                 <h2 id="matchingHeading" class="text-sm font-extrabold text-slate-800">매칭할 트친을 기다리는 중이에요...</h2>
                 <p id="matchingSubheading" class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.</p>
+                <p id="matchingCapacityNotice" class="hidden text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 mt-2"></p>
             </div>
             <button type="button" id="cancelMatchBtn" onclick="cancelMatching()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs transition">
                 매칭 취소
@@ -187,10 +188,12 @@
                 unselected: "선택 안 됨",
                 startMatch: "랜덤 트친 찾기",
                 noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
-                rtErrorNotice: "실시간 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요.",
+                rtErrorNotice: "접속 한도로 인해 연결이 지연되고 있어요. 자리가 나는 대로 다시 매칭을 시도해 주세요.",
                 matchingUnitPrefix: "선택 유닛: ",
                 matchingHeading: "매칭할 트친을 기다리는 중이에요...",
                 matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
+                capacityQueueNotice: "접속 한도로 인해 매칭이 잠시 지연되고 있어요. 자리가 나는 대로 매칭을 이어갈게요.",
+                partnerJoinFailedNotice: "접속 한도나 연결 문제로 상대방이 방에 들어오지 못해 매칭을 취소했어요. 자리가 나는 대로 다시 매칭을 시도해 주세요.",
                 cancelMatch: "매칭 취소",
                 defaultPartner: "상대방 P",
                 myNickPrefix: "내 닉네임: ",
@@ -217,10 +220,12 @@
                 unselected: "未選択",
                 startMatch: "ランダムP友達探し",
                 noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
-                rtErrorNotice: "リアルタイム接続が不安定です。しばらくしてからもう一度お試しください。",
+                rtErrorNotice: "接続上限の影響で接続が遅れています。空きが出次第、再マッチングをお試しください。",
                 matchingUnitPrefix: "選択ユニット: ",
                 matchingHeading: "マッチング相手を待っています...",
                 matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
+                capacityQueueNotice: "同時接続上限の影響でマッチングが一時的に遅れています。空きが出次第つなぎます。",
+                partnerJoinFailedNotice: "接続上限や通信の影響で相手が入室できなかったためマッチングを取り消しました。空きが出次第お試しください。",
                 cancelMatch: "キャンセル",
                 defaultPartner: "相手 P",
                 myNickPrefix: "自分の表示名: ",
@@ -247,10 +252,12 @@
                 unselected: "None",
                 startMatch: "Find Random P",
                 noServerNotice: "Connection is being initialized. Please try again in a moment.",
-                rtErrorNotice: "Realtime connection is unstable. Please try again shortly.",
+                rtErrorNotice: "Matching is delayed due to the connection limit. Please try again as slots open up.",
                 matchingUnitPrefix: "Selected Unit: ",
                 matchingHeading: "Waiting for a P to match...",
                 matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
+                capacityQueueNotice: "Matching is temporarily delayed due to the concurrent connection limit. We will connect you as spots open.",
+                partnerJoinFailedNotice: "Matching was canceled because your partner could not join the room due to connection limits. Please try again as spots open.",
                 cancelMatch: "Cancel",
                 defaultPartner: "Partner P",
                 myNickPrefix: "My Name: ",
@@ -286,6 +293,9 @@
         var presenceSyncTimers = [];
         var presenceRetryTimer = null;
         var presenceRetryCount = 0;
+        var queueRetryTimer = null;
+        var queueDelayNoticeTimer = null;
+        var roomHandshakeTimer = null;
         var partnerTypingHideTimer = null;
         var partnerLeaveGraceTimer = null;
         var lastTypingSentAt = 0;
@@ -306,6 +316,36 @@
 
         function formatChatNickname(unitName) {
             return unitName + " P";
+        }
+
+        function setMatchingCapacityNotice(msg) {
+            var el = document.getElementById("matchingCapacityNotice");
+            if (!el) return;
+            if (!msg) {
+                el.textContent = "";
+                el.classList.add("hidden");
+            } else {
+                el.textContent = msg;
+                el.classList.remove("hidden");
+            }
+        }
+
+        function clearMatchingTimers() {
+            if (queueRetryTimer) {
+                clearTimeout(queueRetryTimer);
+                queueRetryTimer = null;
+            }
+            if (queueDelayNoticeTimer) {
+                clearTimeout(queueDelayNoticeTimer);
+                queueDelayNoticeTimer = null;
+            }
+        }
+
+        function clearRoomHandshakeTimer() {
+            if (roomHandshakeTimer) {
+                clearTimeout(roomHandshakeTimer);
+                roomHandshakeTimer = null;
+            }
         }
 
         function updateOnlineCountDisplay() {
@@ -395,6 +435,11 @@
             document.getElementById("changeUnitBtn").textContent = t("changeUnit");
             document.getElementById("chatInput").placeholder = t("inputPlaceholder");
             document.getElementById("sendMsgBtn").textContent = t("send");
+
+            var capEl = document.getElementById("matchingCapacityNotice");
+            if (capEl && !capEl.classList.contains("hidden")) {
+                capEl.textContent = t("capacityQueueNotice");
+            }
 
             if (selectedUnit) {
                 myNickname = formatChatNickname(selectedUnit);
@@ -575,6 +620,7 @@
             }
 
             setLobbyNotice("");
+            setMatchingCapacityNotice("");
             myNickname = formatChatNickname(selectedUnit);
             document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + selectedUnit;
             switchScreen("matching");
@@ -584,6 +630,7 @@
 
         function cancelMatching() {
             cleanupChannels();
+            setMatchingCapacityNotice("");
             switchScreen("lobby");
             startOnlinePresence();
         }
@@ -591,6 +638,12 @@
         function joinRealtimeQueue() {
             cleanupChannels();
             var matched = false;
+
+            queueDelayNoticeTimer = setTimeout(function() {
+                if (!matched && currentScreen === "matching") {
+                    setMatchingCapacityNotice(t("capacityQueueNotice"));
+                }
+            }, 3500);
 
             lobbyChannel = supabaseClient.channel("enstar-random-lobby", {
                 config: { presence: { key: myClientId } }
@@ -615,6 +668,8 @@
                     var target = peers[0];
                     if (myClientId < target.id) {
                         matched = true;
+                        clearMatchingTimers();
+                        setMatchingCapacityNotice("");
                         var newRoomId = "room-" + myClientId + "-" + target.id + "-" + Date.now();
                         lobbyChannel.send({
                             type: "broadcast",
@@ -641,6 +696,8 @@
                     var p = msg.payload || {};
                     if (p.bId === myClientId) {
                         matched = true;
+                        clearMatchingTimers();
+                        setMatchingCapacityNotice("");
                         enterChatRoom(p.roomId, p.aNick);
                     }
                 })
@@ -650,16 +707,45 @@
                             tryMatchPeers();
                         });
                     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                        clearMatchingTimers();
                         cleanupChannels();
-                        switchScreen("lobby");
-                        startOnlinePresence();
-                        setLobbyNotice(t("rtErrorNotice"));
+                        if (currentScreen === "matching") {
+                            setMatchingCapacityNotice(t("capacityQueueNotice"));
+                            queueRetryTimer = setTimeout(function() {
+                                if (currentScreen === "matching") {
+                                    joinRealtimeQueue();
+                                }
+                            }, 2500);
+                        } else {
+                            switchScreen("lobby");
+                            startOnlinePresence();
+                            setLobbyNotice(t("rtErrorNotice"));
+                        }
                     }
                 });
         }
 
+        function markPartnerRoomReady() {
+            clearRoomHandshakeTimer();
+            partnerJoinedRoom = true;
+            updatePartnerStatusIndicator(true);
+        }
+
+        function abortUnconnectedRoom() {
+            if (partnerJoinedRoom || isChatEnded || currentScreen !== "chat") return;
+            cleanupChannels();
+            switchScreen("matching");
+            setMatchingCapacityNotice(t("partnerJoinFailedNotice"));
+            queueRetryTimer = setTimeout(function() {
+                if (currentScreen === "matching") {
+                    joinRealtimeQueue();
+                }
+            }, 2500);
+        }
+
         function enterChatRoom(roomId, otherNick) {
             clearPartnerLeaveGraceTimer();
+            clearRoomHandshakeTimer();
             stopOnlinePresence();
             if (lobbyChannel && supabaseClient) {
                 try {
@@ -682,11 +768,15 @@
             document.getElementById("chatInput").disabled = false;
             document.getElementById("sendMsgBtn").disabled = false;
             showPartnerTyping(false);
-            updatePartnerStatusIndicator(true);
+            updatePartnerStatusIndicator(false);
 
             switchScreen("chat");
             appendSystemMessage(partnerNickname + t("connectedSuffix"));
             appendSystemMessage(t("roomEtiquetteTip"));
+
+            roomHandshakeTimer = setTimeout(function() {
+                abortUnconnectedRoom();
+            }, 4500);
 
             if (supabaseClient) {
                 roomChannel = supabaseClient.channel(roomId, {
@@ -694,11 +784,18 @@
                 });
 
                 roomChannel
+                    .on("presence", { event: "sync" }, function() {
+                        if (!roomChannel) return;
+                        var state = roomChannel.presenceState();
+                        var peerPresent = Object.keys(state).some(function(k) { return k !== myClientId; });
+                        if (peerPresent) {
+                            markPartnerRoomReady();
+                        }
+                    })
                     .on("presence", { event: "join" }, function(payload) {
                         if (payload && payload.key && payload.key !== myClientId) {
                             clearPartnerLeaveGraceTimer();
-                            partnerJoinedRoom = true;
-                            updatePartnerStatusIndicator(true);
+                            markPartnerRoomReady();
                         }
                     })
                     .on("presence", { event: "leave" }, function(payload) {
@@ -716,12 +813,18 @@
                             }, 2500);
                         }
                     })
+                    .on("broadcast", { event: "room_ready" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
+                            markPartnerRoomReady();
+                        }
+                    })
                     .on("broadcast", { event: "typing_status" }, function(msg) {
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId && !isChatEnded) {
                             clearPartnerLeaveGraceTimer();
-                            partnerJoinedRoom = true;
-                            updatePartnerStatusIndicator(true);
+                            markPartnerRoomReady();
                             showPartnerTyping(Boolean(p.isTyping));
                         }
                     })
@@ -729,9 +832,8 @@
                         var p = msg.payload || {};
                         if (p.senderId !== myClientId) {
                             clearPartnerLeaveGraceTimer();
-                            partnerJoinedRoom = true;
+                            markPartnerRoomReady();
                             showPartnerTyping(false);
-                            updatePartnerStatusIndicator(true);
                             appendChatMessage(p.senderNick || partnerNickname, p.text, false);
                         }
                     })
@@ -746,7 +848,17 @@
                     })
                     .subscribe(function(status) {
                         if (status === "SUBSCRIBED" && roomChannel) {
-                            roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
+                            roomChannel.track({ nickname: myNickname, joinedAt: Date.now() }).then(function() {
+                                if (roomChannel && !isChatEnded) {
+                                    roomChannel.send({
+                                        type: "broadcast",
+                                        event: "room_ready",
+                                        payload: { senderId: myClientId }
+                                    });
+                                }
+                            }).catch(function() {});
+                        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                            abortUnconnectedRoom();
                         }
                     });
             }
@@ -809,6 +921,7 @@
 
         function endChatSession(reasonText) {
             clearPartnerLeaveGraceTimer();
+            clearRoomHandshakeTimer();
             isChatEnded = true;
             showPartnerTyping(false);
             appendSystemMessage(reasonText);
@@ -836,11 +949,14 @@
 
         function backToLobby() {
             cleanupChannels();
+            setMatchingCapacityNotice("");
             switchScreen("lobby");
             startOnlinePresence();
         }
 
         function cleanupChannels() {
+            clearMatchingTimers();
+            clearRoomHandshakeTimer();
             clearPartnerLeaveGraceTimer();
             showPartnerTyping(false);
             if (supabaseClient && lobbyChannel) {
