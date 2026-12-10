@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>랜덤 앙트친 만들기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f3f9ff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+        }
+        .soft-card {
+            box-shadow: 0 3px 14px 0 rgba(56, 189, 248, 0.1);
+        }
+        @keyframes pulseRing {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.08); opacity: 0.5; }
+        }
+        .matching-pulse {
+            animation: pulseRing 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen flex flex-col">
+
+    <!-- Top Header -->
+    <header class="bg-white/95 border-b border-sky-100 sticky top-0 z-20">
+        <div class="max-w-lg mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center">
+                    <i class="fa-solid fa-comments text-sm"></i>
+                </span>
+                <h1 class="text-[15px] font-extrabold text-sky-950">랜덤 앙창 채팅</h1>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span id="connectionModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70">
+                    서버 미연결
+                </span>
+                <button type="button" onclick="toggleConfigPanel()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/60 transition">
+                    <i class="fa-solid fa-gear mr-1"></i>연결 설정
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-lg mx-auto w-full px-4 pt-4 pb-10 flex-1 flex flex-col space-y-3.5">
+
+        <!-- Supabase Realtime Config Panel -->
+        <section id="configPanel" class="hidden bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-2.5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-extrabold text-sky-950">실시간 서버 연결 (Supabase)</h2>
+                <button type="button" onclick="toggleConfigPanel()" class="text-xs text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                실제 다른 사람과 1:1 랜덤 매칭하려면 Supabase 프로젝트의 URL과 Anon Key를 입력해 주세요. (코드 안의 <code class="text-sky-700">DEFAULT_SUPABASE_CONFIG</code>에 바로 넣어 두면 접속자마다 따로 입력하지 않아도 돼요.)
+            </p>
+            <input type="text" id="sbUrlInput" placeholder="https://xxxx.supabase.co" class="w-full border border-sky-100 rounded-xl px-3 py-2 text-xs bg-sky-50/30 focus:outline-none focus:border-sky-300">
+            <input type="text" id="sbKeyInput" placeholder="Supabase Anon Key" class="w-full border border-sky-100 rounded-xl px-3 py-2 text-xs bg-sky-50/30 focus:outline-none focus:border-sky-300">
+            <div class="flex gap-2">
+                <button type="button" onclick="saveSupabaseConfig()" class="flex-1 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition">
+                    저장하고 연결
+                </button>
+                <button type="button" onclick="clearSupabaseConfig()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                    초기화
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 1: Unit Selection Lobby -->
+        <section id="lobbyView" class="bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-4">
+            <div class="space-y-1">
+                <h2 class="text-sm font-extrabold text-sky-950">유닛을 선택해 주세요</h2>
+                <p class="text-[11px] text-slate-500">
+                    유닛을 선택하면 채팅방에 <span class="font-bold text-sky-700">「유닛명 오시」</span>로 입장해요.
+                </p>
+            </div>
+
+            <!-- Selected Unit Preview Box -->
+            <div class="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-500">선택한 유닛</span>
+                <span id="unitPreview" class="text-xs font-extrabold text-sky-800 bg-white px-2.5 py-1 rounded-lg border border-sky-200/70">
+                    선택 안 됨
+                </span>
+            </div>
+
+            <!-- 16 Logo Units Grid -->
+            <div id="unitGrid" class="grid grid-cols-2 gap-2"></div>
+
+            <p id="lobbyNotice" class="hidden text-[11px] font-bold text-rose-500 text-center"></p>
+
+            <button type="button" id="startMatchBtn" onclick="startMatching()" disabled class="w-full py-3 rounded-xl bg-slate-200 text-slate-400 font-extrabold text-xs transition flex items-center justify-center gap-2 cursor-not-allowed">
+                <i class="fa-solid fa-shuffle text-[11px]"></i>
+                <span>랜덤 매칭 시작하기</span>
+            </button>
+        </section>
+
+        <!-- Step 2: Matching Queue View -->
+        <section id="matchingView" class="hidden bg-white rounded-2xl p-6 border border-sky-100 soft-card text-center space-y-4">
+            <div class="w-14 h-14 mx-auto rounded-full bg-sky-100 text-sky-500 flex items-center justify-center matching-pulse">
+                <i class="fa-solid fa-magnifying-glass text-lg"></i>
+            </div>
+            <div class="space-y-1">
+                <p id="matchingMyUnit" class="text-xs font-extrabold text-sky-700"></p>
+                <h2 class="text-sm font-extrabold text-slate-800">매칭 상대를 기다리는 중이에요...</h2>
+                <p class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다.</p>
+            </div>
+            <button type="button" onclick="cancelMatching()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs transition">
+                매칭 취소
+            </button>
+        </section>
+
+        <!-- Step 3: 1:1 Random Chat Room View -->
+        <section id="chatView" class="hidden bg-white rounded-2xl border border-sky-100 soft-card flex-1 flex flex-col overflow-hidden min-h-[480px]">
+            <!-- Chat Room Header -->
+            <div class="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                        <h2 id="partnerNickHeader" class="text-xs font-extrabold text-slate-800 truncate">상대방 오시</h2>
+                    </div>
+                    <p id="myNickSubHeader" class="text-[10px] font-semibold text-sky-600 truncate mt-0.5"></p>
+                </div>
+                <button type="button" onclick="leaveChatRoom(true)" class="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition shrink-0">
+                    나가기
+                </button>
+            </div>
+
+            <!-- Messages Scroll Area -->
+            <div id="chatMessages" class="flex-1 p-3.5 space-y-2.5 overflow-y-auto bg-[#f8fbff]"></div>
+
+            <!-- Ended Banner (Shown when partner leaves) -->
+            <div id="chatEndedBar" class="hidden px-4 py-3 bg-sky-50 border-t border-sky-100 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-600">대화가 종료되었어요.</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="rematchNow()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition">
+                        새 상대 찾기
+                    </button>
+                    <button type="button" onclick="backToLobby()" class="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-800 text-xs font-bold transition">
+                        유닛 변경
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Input Form -->
+            <form id="chatInputForm" onsubmit="handleSendMessage(event)" class="p-2.5 border-t border-sky-100 bg-white flex items-center gap-2">
+                <input type="text" id="chatInput" maxlength="300" autocomplete="off" placeholder="메시지를 입력하세요..." class="flex-1 border border-sky-100 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300">
+                <button type="submit" id="sendMsgBtn" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition shrink-0">
+                    전송
+                </button>
+            </form>
+        </section>
+
+    </main>
+
+    <script>
+        // GitHub에 올릴 때 Supabase 프로젝트 값을 직접 채워 두면 모든 방문자가 바로 실시간 매칭을 쓸 수 있어요.
+        var DEFAULT_SUPABASE_CONFIG = {
+            url: "",
+            anonKey: ""
+        };
+
+        var LOGO_UNITS = [
+            "fine",
+            "Trickstar",
+            "유성대",
+            "ALKALOID",
+            "Eden",
+            "Valkyrie",
+            "2wink",
+            "Crazy:B",
+            "UNDEAD",
+            "Ra*bits",
+            "홍월",
+            "MELLOW DEAR US",
+            "Knights",
+            "Switch",
+            "MaM",
+            "Special for Princess!"
+        ];
+
+        var selectedUnit = null;
+        var myNickname = "";
+        var myClientId = "user-" + Math.random().toString(36).slice(2, 10);
+        var supabaseClient = null;
+        var lobbyChannel = null;
+        var roomChannel = null;
+        var currentRoomId = null;
+        var partnerNickname = "";
+        var isChatEnded = false;
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatChatNickname(unitName) {
+            return unitName + " 오시";
+        }
+
+        function setLobbyNotice(msg) {
+            var el = document.getElementById("lobbyNotice");
+            if (!msg) {
+                el.textContent = "";
+                el.classList.add("hidden");
+            } else {
+                el.textContent = msg;
+                el.classList.remove("hidden");
+            }
+        }
+
+        function renderUnitButtons() {
+            var grid = document.getElementById("unitGrid");
+            var html = "";
+
+            LOGO_UNITS.forEach(function(unit) {
+                var isSelected = selectedUnit === unit;
+                html +=
+                    '<button type="button" onclick="selectUnit(\'' + unit.replace(/'/g, "\\'") + '\')" class="px-3.5 py-2.5 rounded-xl border text-left transition flex items-center justify-between ' +
+                    (isSelected
+                        ? 'bg-sky-500 text-white border-sky-500 shadow-2xs'
+                        : 'bg-sky-50/40 hover:bg-sky-50 text-slate-700 border-sky-100') +
+                    '">' +
+                        '<span class="text-xs font-extrabold truncate">' + escapeHtml(unit) + '</span>' +
+                        (isSelected ? '<i class="fa-solid fa-check text-[10px] text-white shrink-0 ml-1"></i>' : '') +
+                    '</button>';
+            });
+
+            grid.innerHTML = html;
+        }
+
+        function selectUnit(unit) {
+            selectedUnit = unit;
+            myNickname = formatChatNickname(unit);
+            setLobbyNotice("");
+
+            var preview = document.getElementById("unitPreview");
+            preview.textContent = unit;
+
+            var startBtn = document.getElementById("startMatchBtn");
+            startBtn.disabled = false;
+            startBtn.className = "w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer";
+
+            renderUnitButtons();
+        }
+
+        function switchScreen(screen) {
+            document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
+            document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
+            document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
+        }
+
+        function startMatching() {
+            if (!selectedUnit) return;
+            if (!supabaseClient) {
+                setLobbyNotice("실시간 서버(Supabase)가 연결되지 않았어요. 우측 상단 '연결 설정'에서 URL과 Anon Key를 먼저 입력해 주세요.");
+                return;
+            }
+
+            setLobbyNotice("");
+            myNickname = formatChatNickname(selectedUnit);
+            document.getElementById("matchingMyUnit").textContent = "선택 유닛: " + selectedUnit;
+            switchScreen("matching");
+            joinRealtimeQueue();
+        }
+
+        function cancelMatching() {
+            cleanupChannels();
+            switchScreen("lobby");
+        }
+
+        function joinRealtimeQueue() {
+            cleanupChannels();
+            var matched = false;
+
+            lobbyChannel = supabaseClient.channel("enstar-random-lobby", {
+                config: { presence: { key: myClientId } }
+            });
+
+            lobbyChannel
+                .on("presence", { event: "sync" }, function() {
+                    if (matched) return;
+                    var state = lobbyChannel.presenceState();
+                    var peers = [];
+
+                    Object.keys(state).forEach(function(key) {
+                        if (key !== myClientId && state[key] && state[key][0]) {
+                            peers.push({
+                                id: key,
+                                nickname: state[key][0].nickname || "익명 오시"
+                            });
+                        }
+                    });
+
+                    if (peers.length > 0) {
+                        peers.sort(function(a, b) { return a.id.localeCompare(b.id); });
+                        var target = peers[0];
+                        if (myClientId < target.id) {
+                            matched = true;
+                            var newRoomId = "room-" + myClientId + "-" + target.id + "-" + Date.now();
+                            lobbyChannel.send({
+                                type: "broadcast",
+                                event: "match_found",
+                                payload: {
+                                    roomId: newRoomId,
+                                    aId: myClientId,
+                                    aNick: myNickname,
+                                    bId: target.id,
+                                    bNick: target.nickname
+                                }
+                            });
+                            enterChatRoom(newRoomId, target.nickname);
+                        }
+                    }
+                })
+                .on("broadcast", { event: "match_found" }, function(msg) {
+                    if (matched) return;
+                    var p = msg.payload || {};
+                    if (p.bId === myClientId) {
+                        matched = true;
+                        enterChatRoom(p.roomId, p.aNick);
+                    }
+                })
+                .subscribe(function(status) {
+                    if (status === "SUBSCRIBED") {
+                        lobbyChannel.track({ nickname: myNickname, joinedAt: Date.now() });
+                    }
+                });
+        }
+
+        function enterChatRoom(roomId, otherNick) {
+            if (lobbyChannel && supabaseClient) {
+                supabaseClient.removeChannel(lobbyChannel);
+                lobbyChannel = null;
+            }
+
+            currentRoomId = roomId;
+            partnerNickname = otherNick;
+            isChatEnded = false;
+
+            document.getElementById("partnerNickHeader").textContent = partnerNickname;
+            document.getElementById("myNickSubHeader").textContent = "내 닉네임: " + myNickname;
+            document.getElementById("chatMessages").innerHTML = "";
+            document.getElementById("chatEndedBar").classList.add("hidden");
+            document.getElementById("chatInput").disabled = false;
+            document.getElementById("sendMsgBtn").disabled = false;
+
+            switchScreen("chat");
+            appendSystemMessage(partnerNickname + "님과 연결되었어요!");
+
+            if (supabaseClient) {
+                roomChannel = supabaseClient.channel(roomId);
+                roomChannel
+                    .on("broadcast", { event: "chat_msg" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId) {
+                            appendChatMessage(p.senderNick || partnerNickname, p.text, false);
+                        }
+                    })
+                    .on("broadcast", { event: "peer_left" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId && !isChatEnded) {
+                            endChatSession("상대방이 채팅방을 나갔어요.");
+                        }
+                    })
+                    .subscribe();
+            }
+        }
+
+        function handleSendMessage(e) {
+            e.preventDefault();
+            if (isChatEnded || !roomChannel) return;
+
+            var input = document.getElementById("chatInput");
+            var text = (input.value || "").trim();
+            if (!text) return;
+
+            input.value = "";
+            appendChatMessage(myNickname, text, true);
+
+            roomChannel.send({
+                type: "broadcast",
+                event: "chat_msg",
+                payload: {
+                    senderId: myClientId,
+                    senderNick: myNickname,
+                    text: text
+                }
+            });
+        }
+
+        function appendSystemMessage(text) {
+            var box = document.getElementById("chatMessages");
+            var div = document.createElement("div");
+            div.className = "text-center my-1";
+            div.innerHTML =
+                '<span class="inline-block text-[11px] font-semibold text-sky-700 bg-sky-100/70 border border-sky-200/60 px-3 py-1 rounded-full">' +
+                escapeHtml(text) +
+                '</span>';
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function appendChatMessage(senderNick, text, isMine) {
+            var box = document.getElementById("chatMessages");
+            var wrapper = document.createElement("div");
+            wrapper.className = "flex flex-col " + (isMine ? "items-end" : "items-start");
+
+            var label = isMine ? senderNick + " (나)" : senderNick;
+            var bubbleClass = isMine
+                ? "bg-sky-500 text-white rounded-2xl rounded-tr-xs"
+                : "bg-white text-slate-800 border border-sky-100 rounded-2xl rounded-tl-xs soft-card";
+
+            wrapper.innerHTML =
+                '<span class="text-[10px] font-bold text-slate-400 mb-1 px-1">' + escapeHtml(label) + '</span>' +
+                '<div class="max-w-[80%] px-3.5 py-2 text-xs font-medium leading-relaxed break-words ' + bubbleClass + '">' +
+                    escapeHtml(text) +
+                '</div>';
+
+            box.appendChild(wrapper);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function endChatSession(reasonText) {
+            isChatEnded = true;
+            appendSystemMessage(reasonText);
+            document.getElementById("chatEndedBar").classList.remove("hidden");
+            document.getElementById("chatInput").disabled = true;
+            document.getElementById("sendMsgBtn").disabled = true;
+        }
+
+        function leaveChatRoom(notifyPeer) {
+            if (notifyPeer && roomChannel && !isChatEnded) {
+                roomChannel.send({
+                    type: "broadcast",
+                    event: "peer_left",
+                    payload: { senderId: myClientId }
+                });
+            }
+            cleanupChannels();
+            backToLobby();
+        }
+
+        function rematchNow() {
+            cleanupChannels();
+            startMatching();
+        }
+
+        function backToLobby() {
+            cleanupChannels();
+            switchScreen("lobby");
+        }
+
+        function cleanupChannels() {
+            if (supabaseClient && lobbyChannel) {
+                supabaseClient.removeChannel(lobbyChannel);
+                lobbyChannel = null;
+            }
+            if (supabaseClient && roomChannel) {
+                supabaseClient.removeChannel(roomChannel);
+                roomChannel = null;
+            }
+            currentRoomId = null;
+        }
+
+        function toggleConfigPanel() {
+            document.getElementById("configPanel").classList.toggle("hidden");
+        }
+
+        function saveSupabaseConfig() {
+            var url = (document.getElementById("sbUrlInput").value || "").trim();
+            var key = (document.getElementById("sbKeyInput").value || "").trim();
+            if (!url || !key) return;
+
+            localStorage.setItem("enstar_chat_sb_url", url);
+            localStorage.setItem("enstar_chat_sb_key", key);
+            initSupabaseConfig();
+            setLobbyNotice("");
+            toggleConfigPanel();
+        }
+
+        function clearSupabaseConfig() {
+            localStorage.removeItem("enstar_chat_sb_url");
+            localStorage.removeItem("enstar_chat_sb_key");
+            document.getElementById("sbUrlInput").value = "";
+            document.getElementById("sbKeyInput").value = "";
+            initSupabaseConfig();
+        }
+
+        function initSupabaseConfig() {
+            var savedUrl = localStorage.getItem("enstar_chat_sb_url") || "";
+            var savedKey = localStorage.getItem("enstar_chat_sb_key") || "";
+            var url = savedUrl || (DEFAULT_SUPABASE_CONFIG.url || "").trim();
+            var key = savedKey || (DEFAULT_SUPABASE_CONFIG.anonKey || "").trim();
+
+            document.getElementById("sbUrlInput").value = url;
+            document.getElementById("sbKeyInput").value = key;
+
+            if (url && key && window.supabase) {
+                supabaseClient = window.supabase.createClient(url, key);
+                updateConnectionBadge(true);
+            } else {
+                supabaseClient = null;
+                updateConnectionBadge(false);
+            }
+        }
+
+        function updateConnectionBadge(isLive) {
+            var badge = document.getElementById("connectionModeBadge");
+            if (isLive) {
+                badge.textContent = "실시간 연결됨";
+                badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70";
+            } else {
+                badge.textContent = "서버 미연결";
+                badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70";
+            }
+        }
+
+        window.addEventListener("beforeunload", function() {
+            if (roomChannel && !isChatEnded) {
+                roomChannel.send({
+                    type: "broadcast",
+                    event: "peer_left",
+                    payload: { senderId: myClientId }
+                });
+            }
+        });
+
+        window.addEventListener("DOMContentLoaded", function() {
+            renderUnitButtons();
+            initSupabaseConfig();
+        });
+    </script>
+</body>
+</html>
