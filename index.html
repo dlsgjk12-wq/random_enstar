@@ -56,9 +56,14 @@
                         유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.
                     </p>
                 </div>
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 shrink-0">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span id="onlineCountText" class="text-[11px] font-extrabold">현재 접속 중 0명</span>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span id="onlineCountText" class="text-[11px] font-extrabold">현재 접속 중 0명</span>
+                    </div>
+                    <span id="rtStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
+                        상태: 연결 중
+                    </span>
                 </div>
             </div>
 
@@ -170,12 +175,19 @@
                 pageTitle: "랜덤 앙스타 트친 찾기",
                 appTitle: "랜덤 앙스타 트친 찾기",
                 onlineCount: function(n) { return "현재 접속 중 " + n + "명"; },
+                statusPrefix: "상태: ",
+                statusConnecting: "연결 중",
+                statusSubscribed: "연결됨",
+                statusError: "연결 오류",
+                statusTimedOut: "시간 초과",
+                statusClosed: "연결 끊김",
                 lobbyHeading: "유닛을 선택해 주세요",
                 lobbySubheading: '유닛을 선택하면 대화방에 <span class="font-bold text-sky-700">「유닛명 P」</span>로 입장해요.',
                 selectedUnitLabel: "선택한 유닛",
                 unselected: "선택 안 됨",
                 startMatch: "랜덤 트친 찾기",
                 noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
+                rtErrorNotice: "실시간 서버 연결에 문제가 생겼어요: ",
                 matchingUnitPrefix: "선택 유닛: ",
                 matchingHeading: "매칭할 트친을 기다리는 중이에요...",
                 matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
@@ -198,12 +210,19 @@
                 pageTitle: "ランダムあんスタP友達探し",
                 appTitle: "ランダムあんスタP友達探し",
                 onlineCount: function(n) { return "オンライン " + n + "人"; },
+                statusPrefix: "状態: ",
+                statusConnecting: "接続中",
+                statusSubscribed: "接続済み",
+                statusError: "接続エラー",
+                statusTimedOut: "タイムアウト",
+                statusClosed: "切断",
                 lobbyHeading: "ユニットを選択してください",
                 lobbySubheading: 'ユニットを選ぶとトークルームに <span class="font-bold text-sky-700">「ユニット名 P」</span> で入室します。',
                 selectedUnitLabel: "選択中のユニット",
                 unselected: "未選択",
                 startMatch: "ランダムP友達探し",
                 noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
+                rtErrorNotice: "リアルタイム接続でエラーが発生しました: ",
                 matchingUnitPrefix: "選択ユニット: ",
                 matchingHeading: "マッチング相手を待っています...",
                 matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
@@ -226,12 +245,19 @@
                 pageTitle: "Random Enstars P Finder",
                 appTitle: "Random Enstars P Finder",
                 onlineCount: function(n) { return n + " online"; },
+                statusPrefix: "Status: ",
+                statusConnecting: "Connecting",
+                statusSubscribed: "Connected",
+                statusError: "Error",
+                statusTimedOut: "Timed out",
+                statusClosed: "Closed",
                 lobbyHeading: "Select your unit",
                 lobbySubheading: 'Once selected, you enter the room as <span class="font-bold text-sky-700">"{Unit} P"</span>.',
                 selectedUnitLabel: "Selected Unit",
                 unselected: "None",
                 startMatch: "Find Random P",
                 noServerNotice: "Connection is being initialized. Please try again in a moment.",
+                rtErrorNotice: "Realtime connection issue: ",
                 matchingUnitPrefix: "Selected Unit: ",
                 matchingHeading: "Waiting for a P to match...",
                 matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
@@ -253,6 +279,7 @@
 
         var currentLang = "ko";
         var onlineUserCount = 0;
+        var currentRtStatus = "CONNECTING";
         var selectedUnit = null;
         var myNickname = "";
         var myClientId = "user-" + Math.random().toString(36).slice(2, 10);
@@ -290,6 +317,35 @@
             if (el) {
                 el.textContent = t("onlineCount", onlineUserCount);
             }
+        }
+
+        function setRealtimeStatus(statusCode, errDetail) {
+            currentRtStatus = statusCode || "CONNECTING";
+            var badge = document.getElementById("rtStatusBadge");
+            if (!badge) return;
+
+            var labelText = t("statusConnecting");
+            var badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200";
+
+            if (currentRtStatus === "SUBSCRIBED") {
+                labelText = t("statusSubscribed");
+                badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200";
+                setLobbyNotice("");
+            } else if (currentRtStatus === "CHANNEL_ERROR") {
+                labelText = t("statusError") + " (CHANNEL_ERROR)";
+                badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200";
+                setLobbyNotice(t("rtErrorNotice") + "CHANNEL_ERROR" + (errDetail ? " - " + errDetail : ""));
+            } else if (currentRtStatus === "TIMED_OUT") {
+                labelText = t("statusTimedOut") + " (TIMED_OUT)";
+                badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200";
+                setLobbyNotice(t("rtErrorNotice") + "TIMED_OUT");
+            } else if (currentRtStatus === "CLOSED") {
+                labelText = t("statusClosed") + " (CLOSED)";
+                badgeClass = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200";
+            }
+
+            badge.className = badgeClass;
+            badge.textContent = t("statusPrefix") + labelText;
         }
 
         function updatePartnerStatusIndicator(active) {
@@ -331,6 +387,7 @@
             }
 
             updateOnlineCountDisplay();
+            setRealtimeStatus(currentRtStatus);
         }
 
         function changeLanguage(lang) {
@@ -374,7 +431,9 @@
         function selectUnit(unit) {
             selectedUnit = unit;
             myNickname = formatChatNickname(unit);
-            setLobbyNotice("");
+            if (currentRtStatus === "SUBSCRIBED") {
+                setLobbyNotice("");
+            }
 
             document.getElementById("unitPreview").textContent = unit;
 
@@ -397,14 +456,13 @@
             }
             presenceRetryTimer = setTimeout(function() {
                 startOnlinePresence();
-            }, 2500);
+            }, 3000);
         }
 
         function syncOnlineCountFromChannel() {
             if (!presenceChannel) return;
             var state = presenceChannel.presenceState();
-            var count = Object.keys(state).length;
-            onlineUserCount = count > 0 ? count : 1;
+            onlineUserCount = Object.keys(state).length;
             updateOnlineCountDisplay();
         }
 
@@ -417,8 +475,11 @@
             if (!supabaseClient) {
                 onlineUserCount = 0;
                 updateOnlineCountDisplay();
+                setRealtimeStatus("CHANNEL_ERROR", "Client missing");
                 return;
             }
+
+            setRealtimeStatus("CONNECTING");
 
             if (presenceChannel) {
                 try {
@@ -441,7 +502,9 @@
                 .on("presence", { event: "leave" }, function() {
                     syncOnlineCountFromChannel();
                 })
-                .subscribe(function(status) {
+                .subscribe(function(status, err) {
+                    var errMsg = err && err.message ? err.message : (err ? String(err) : "");
+                    setRealtimeStatus(status, errMsg);
                     if (status === "SUBSCRIBED") {
                         presenceChannel.track({ onlineAt: Date.now() }).then(function() {
                             syncOnlineCountFromChannel();
@@ -540,7 +603,7 @@
                             if (!matched && document.getElementById("matchingView") && !document.getElementById("matchingView").classList.contains("hidden")) {
                                 joinRealtimeQueue();
                             }
-                        }, 2500);
+                        }, 3000);
                     }
                 });
         }
@@ -731,6 +794,7 @@
                 supabaseClient = null;
                 onlineUserCount = 0;
                 updateOnlineCountDisplay();
+                setRealtimeStatus("CHANNEL_ERROR", "SDK/Config missing");
             }
         }
 
