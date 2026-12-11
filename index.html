@@ -157,6 +157,46 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
 .btn.danger{background:#f43f5e;color:#fff}
 .toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-12px);background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;font-size:12px;opacity:0;pointer-events:none;transition:.25s;z-index:40;max-width:90%;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- picks / member panel ---------- */
+.picks{display:flex;flex-wrap:wrap;gap:8px;min-height:36px;align-items:center}
+.pick{display:inline-flex;align-items:center;gap:6px;padding:7px 8px 7px 12px;border-radius:99px;background:var(--brand);color:#fff;font-weight:800;font-size:12px}
+.pick.unit{background:var(--brand-dark)}
+.pick button{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.28);color:#fff;font-size:11px;line-height:18px}
+.placeholder{font-size:12px;color:#94a3b8;font-weight:700}
+.panel{background:#f8fcff;border:1px dashed var(--line-2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.panel .ph{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;color:var(--brand-ink)}
+.chip.open{border-color:var(--brand);color:var(--brand-ink)}
+.chip.sel.open{color:#fff}
+.chip .caret{font-size:8px;opacity:.7}
+.chip.m{border-radius:99px;padding:8px 14px;background:#fff}
+.chip.m.sel{background:var(--brand)}
+.chip.all{border-style:dashed;border-radius:99px;padding:8px 14px;background:#fff;color:var(--brand-ink)}
+.chip.all.sel{border-style:solid;background:var(--brand-dark);color:#fff}
+.note{font-size:10.5px;color:#94a3b8;font-weight:700}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:8px}
+.lrow .lrow-t{margin:0}
+.bpick .chips.row{padding-bottom:6px}
+.bpick .chips.row .chip{padding:7px 11px;font-size:11.5px;border-radius:99px}
+.panel .chips .chip{padding:7px 12px;font-size:12px}
+.lobchips .chip{padding:8px 12px;font-size:12px}
+/* ---------- CP / admin ---------- */
+.rule{display:flex;gap:10px;background:#f0f9ff;border:1px solid var(--line-2);border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.55;color:var(--brand-ink);font-weight:700}
+.cpcheck{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+.cpcheck b{font-size:12px;color:#9d174d;display:block}
+.cpcheck small{display:block;font-size:10.5px;color:#be185d;font-weight:700;margin-top:2px;line-height:1.4}
+.tg{position:relative;width:46px;height:27px;border-radius:99px;background:#cbd5e1;flex:none;transition:.2s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.cpcheck.on .tg{background:#ec4899}.cpcheck.on .tg::after{left:22px}
+.cpbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px dashed #f9a8d4;border-radius:14px;padding:11px 14px}
+.cpbar span{font-size:12px;font-weight:800;color:#9d174d}
+.badge.cp{background:#fce7f3;color:#be185d}
+.post.cp{border-color:#fbcfe8;background:#fffafd}
+.admbox{display:flex;gap:8px;align-items:center}
+.admbox input{flex:1;min-width:0;border:1px solid var(--line);background:#f8fcff;border-radius:12px;padding:9px 12px;font-size:16px;outline:none}
+.admbar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:8px 12px}
+.sheet p{margin:0;font-size:12px;line-height:1.6;color:#475569}
+.btn.admdel{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
 </style>
 </head>
 <body>
@@ -208,7 +248,7 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
           <span class="pill"><span class="dot"></span><span id="onlineText"></span></span>
         </div>
         <div class="nickbox"><span class="sub" style="margin:0" data-i18n="nickLabel"></span><b id="nickPreview"></b></div>
-        <div id="unitChips" class="chips"></div>
+        <div id="lobbyPicker" class="stack" style="gap:12px"></div>
       </div>
 
       <div class="card stack">
@@ -273,6 +313,14 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
 
     <!-- 게시판 -->
     <section class="view scroll" id="view-board">
+      <div class="card stack hidden" id="admCard">
+        <div class="admbox" id="admLogin">
+          <input type="password" id="admKey" autocomplete="off" />
+          <button type="button" class="btn primary sm" data-act="admLogin" id="admLoginBtn"></button>
+        </div>
+        <div class="admbar hidden" id="admOn"><span id="admOnText"></span><button type="button" class="btn ghost sm" data-act="admLogout" id="admOutBtn"></button></div>
+        <p class="notice hidden" id="admNotice"></p>
+      </div>
       <div class="card stack">
         <div class="row-between" style="align-items:flex-start">
           <div>
@@ -281,12 +329,13 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
           </div>
         </div>
         <div class="nickbox"><span class="sub" style="margin:0" data-i18n="authorLabel"></span><b id="boardNick"></b></div>
-        <div>
-          <div class="label" data-i18n="myUnits"></div>
-          <div id="boardUnitChips" class="chips row"></div>
-        </div>
+        <div class="rule"><span>📌</span><span data-i18n="cpRule"></span></div>
+        <div id="boardPicker" class="stack" style="gap:12px"></div>
         <form id="postForm" class="stack" style="gap:10px">
           <textarea id="postInput" maxlength="250"></textarea>
+          <button type="button" class="cpcheck" id="cpToggle" data-act="cpToggle">
+            <span><b data-i18n="cpToggleT"></b><small data-i18n="cpToggleD"></small></span><span class="tg"></span>
+          </button>
           <p class="notice hidden" id="boardNotice"></p>
           <button type="submit" class="btn primary" id="postBtn" data-i18n="boardSubmit"></button>
         </form>
@@ -297,6 +346,8 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
         <button type="button" class="iconbtn" data-act="refresh" id="refreshBtn"><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="refresh"></span></button>
       </div>
       <div id="filterChips" class="chips row"></div>
+      <div id="filterMembers" class="chips row hidden"></div>
+      <div class="cpbar hidden" id="cpBar"><span id="cpBarText"></span><button type="button" class="btn ghost sm" id="cpBarBtn" data-act="cpShow"></button></div>
       <div id="myPosts" class="stack"></div>
       <div id="allPosts" class="stack"></div>
     </section>
@@ -308,6 +359,17 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
   </nav>
 
   <div class="toast" id="toast"></div>
+
+  <div class="overlay" id="cpWarn">
+    <div class="sheet">
+      <b data-i18n="cpWarnT"></b>
+      <p data-i18n="cpWarnB"></p>
+      <div class="btns">
+        <button type="button" class="btn ghost" data-act="cpWarnNo" data-i18n="cancel"></button>
+        <button type="button" class="btn primary" data-act="cpWarnYes" data-i18n="cpWarnYes"></button>
+      </div>
+    </div>
+  </div>
 
   <div class="overlay" id="confirm">
     <div class="sheet">
@@ -330,10 +392,31 @@ var WORKER_WS_URL = "wss://chat-server.dlsgjk12.workers.dev/ws";
 var OTHER = "OTHER";
 var LOCK_KEY = "enstar_daily_quota_locked";
 var LOCK_MS = 10 * 60 * 1000;
-var MAX_UNITS = 2;
 var MAX_ATTEMPTS = 8;          // 연속 실패 시 자동 재연결 중단 횟수
 var BOARD_STALE_MS = 60000;    // 게시판 재요청 최소 간격
-var UNITS = ["fine","Trickstar","流星隊","ALKALOID","Eden","Valkyrie","2wink","Crazy:B","UNDEAD","Ra*bits","紅月","MELLOW DEAR US","Knights","Switch","MaM","Special for Princess!","Jin & Akiomi",OTHER];
+var R = [
+  ["fine",["에이치","와타루","토리","유즈루"]],
+  ["Trickstar",["호쿠토","스바루","마코토","마오"]],
+  ["유성대",["치아키","카나타","테토라","미도리","시노부"]],
+  ["ALKALOID",["히이로","아이라","마요이","타츠미"]],
+  ["Eden",["나기사","히요리","이바라","쥰"]],
+  ["Valkyrie",["슈","미카"]],
+  ["2wink",["히나타","유우타"]],
+  ["Crazy:B",["린네","HiMERU","코하쿠","니키"]],
+  ["UNDEAD",["레이","카오루","코가","아도니스"]],
+  ["Ra*bits",["나즈나","토모야","미츠루","하지메"]],
+  ["홍월",["케이토","쿠로","소마","이부키"]],
+  ["Knights",["레오","츠카사","이즈미","리츠","아라시"]],
+  ["Switch",["나츠메","츠무기","소라"]],
+  ["MaM",["마다라"]],
+  ["Special for Princess!",["에스","칸나","유메","라이카"]],
+  ["MELLOW DEAR US",["쥬이스","노조미","마슈","치토세"]],
+  ["J&A",["진","아키오미"]]
+];
+var UNITS = R.map(function(r){ return r[0]; });
+var ROSTER = {}; R.forEach(function(r){ ROSTER[r[0]] = r[1]; });
+var MAX_PICKS = 2;
+var ADMIN_SS = "enstar_admin_key";
 var CODE = { ko: "KR", ja: "JP", en: "EN" };
 
 var I18N = {
@@ -359,7 +442,11 @@ var I18N = {
     typing:"상대방이 입력 중…", partnerLeft:"상대방이 대화방을 나갔거나 연결이 끊겼어요.", ended:"대화가 종료되었어요.",
     rematch:"새 트친 찾기", changeUnit:"유닛 변경", placeholder:"메시지를 입력하세요", me:" (나)",
     boardTitle:"튕긴 트친 찾기", boardSub:"채팅 중 튕겼거나 끊긴 상대를 찾고 댓글로 다시 이어져 보세요. 글은 7일 뒤 자동 삭제돼요.",
-    refresh:"새로고침", authorLabel:"작성자 표시", myUnits:"내 유닛 (최대 2개)",
+    refresh:"새로고침", authorLabel:"작성자 표시", myUnits:"내 최애", pickPh:"아직 고르지 않았어요", unitsLabel:"유닛에서 고르기", openHint:"누르면 멤버가 펼쳐져요", unitAllChip:function(u){return u+" 전체";}, memberHint:"멤버를 눌러 선택", maxNote:function(a){return a;},
+    cpRule:"이 게시판은 튕긴 상대를 찾는 용도예요. CP·커플링 이야기는 아래 태그를 꼭 켜 주세요. 태그 없이 올리면 관리자가 지울 수 있어요.", cpToggleT:"CP / 커플링 관련 글이에요", cpToggleD:"켜면 기본으로 숨겨지고, 보기를 허용한 사람에게만 보여요.", cpBadge:"CP",
+    cpHidden:function(n){return "CP 글 "+n+"개가 숨겨져 있어요";}, cpShowing:function(n){return "CP 글 "+n+"개를 보는 중이에요";}, cpShowBtn:"CP 글 보기", cpHideBtn:"다시 숨기기",
+    cpWarnT:"CP 글을 볼까요?", cpWarnB:"CP·커플링 글에는 취향이 갈리는 내용이 있어요. 보기를 켠 뒤에도 싸움을 부르는 댓글은 지워질 수 있어요. (언제든 다시 숨길 수 있어요)", cpWarnYes:"확인하고 보기",
+    admKeyPh:"관리자 키", admLoginBtn:"관리자 모드", admOnText:"관리자 모드 · 모든 글/댓글을 삭제할 수 있어요", admOut:"끄기", admBad:"키가 맞지 않아요.", admLocked:"시도가 너무 많아요. 10분 뒤에 다시 해 주세요.", admDelConfirm:"관리자 권한으로 삭제할까요?", admOk:"관리자 모드가 켜졌어요.",
     boardCount:function(n){return n+"개 글";}, boardPh:"튕기기 직전 나눈 얘기나 찾고 싶은 상대 특징을 적어 주세요.", boardSubmit:"글 올리기",
     all:"전체", pinned:"내 글", boardEmpty:"아직 올라온 글이 없어요. 첫 글을 남겨 보세요!",
     del:"삭제", confirmDel:"삭제하시겠습니까?", cancel:"취소", needContent:"내용을 입력해 주세요.",
@@ -389,7 +476,11 @@ var I18N = {
     typing:"相手が入力中…", partnerLeft:"相手がトークルームから退出したか、接続が切れました。", ended:"トークが終了しました。",
     rematch:"新しい相手を探す", changeUnit:"ユニット変更", placeholder:"メッセージを入力", me:" (自分)",
     boardTitle:"再接続P探し", boardSub:"通信切れや退出で離れた相手を探して、コメントでつなぎ直しましょう。投稿は7日後に自動削除されます。",
-    refresh:"更新", authorLabel:"表示名", myUnits:"ユニット（最大2つ）",
+    refresh:"更新", authorLabel:"表示名", myUnits:"推し", pickPh:"まだ選んでいません", unitsLabel:"ユニットから選ぶ", openHint:"タップでメンバー表示", unitAllChip:function(u){return u+" 全体";}, memberHint:"メンバーをタップして選択", maxNote:function(a){return a;},
+    cpRule:"この掲示板は切れた相手を探すためのものです。CP・カップリングの話は下のタグを必ずオンにしてください。タグなしの投稿は管理者が削除する場合があります。", cpToggleT:"CP / カップリング関連の投稿です", cpToggleD:"オンにすると既定で非表示になり、表示を許可した人にだけ見えます。", cpBadge:"CP",
+    cpHidden:function(n){return "CP投稿が"+n+"件非表示です";}, cpShowing:function(n){return "CP投稿"+n+"件を表示中";}, cpShowBtn:"CP投稿を見る", cpHideBtn:"再び隠す",
+    cpWarnT:"CP投稿を表示しますか？", cpWarnB:"CP・カップリング投稿には好みが分かれる内容があります。表示後も争いを招くコメントは削除されることがあります。（いつでも非表示に戻せます）", cpWarnYes:"確認して表示",
+    admKeyPh:"管理者キー", admLoginBtn:"管理者モード", admOnText:"管理者モード · すべての投稿/コメントを削除できます", admOut:"オフ", admBad:"キーが正しくありません。", admLocked:"試行回数が多すぎます。10分後にもう一度お試しください。", admDelConfirm:"管理者権限で削除しますか？", admOk:"管理者モードをオンにしました。",
     boardCount:function(n){return n+"件";}, boardPh:"切れる直前の話題や探している相手の特徴を書いてください。", boardSubmit:"投稿する",
     all:"すべて", pinned:"自分の投稿", boardEmpty:"まだ投稿がありません。最初の投稿を書いてみましょう！",
     del:"削除", confirmDel:"削除しますか？", cancel:"キャンセル", needContent:"内容を入力してください。",
@@ -419,7 +510,11 @@ var I18N = {
     typing:"Partner is typing…", partnerLeft:"Your partner left the room or lost connection.", ended:"Chat ended.",
     rematch:"Find New P", changeUnit:"Change Unit", placeholder:"Type a message", me:" (You)",
     boardTitle:"Reconnect P Finder", boardSub:"Find a P you got disconnected from and reply in comments to reconnect. Posts are deleted after 7 days.",
-    refresh:"Refresh", authorLabel:"Display name", myUnits:"My units (max 2)",
+    refresh:"Refresh", authorLabel:"Display name", myUnits:"My favorites", pickPh:"Nothing picked yet", unitsLabel:"Pick from units", openHint:"Tap to show members", unitAllChip:function(u){return "All of "+u;}, memberHint:"Tap members to select", maxNote:function(a){return a;},
+    cpRule:"This board is for finding someone you got disconnected from. Please turn on the tag below for CP / shipping talk. Posts without the tag may be removed by the admin.", cpToggleT:"This post is about CP / shipping", cpToggleD:"Hidden by default; only shown to people who choose to view it.", cpBadge:"CP",
+    cpHidden:function(n){return n+" CP post(s) hidden";}, cpShowing:function(n){return "Showing "+n+" CP post(s)";}, cpShowBtn:"Show CP posts", cpHideBtn:"Hide again",
+    cpWarnT:"Show CP posts?", cpWarnB:"CP / shipping posts can contain content people disagree on. Comments that start fights may still be removed. (You can hide them again anytime.)", cpWarnYes:"Confirm and show",
+    admKeyPh:"Admin key", admLoginBtn:"Admin mode", admOnText:"Admin mode · you can delete any post/comment", admOut:"Turn off", admBad:"Wrong key.", admLocked:"Too many attempts. Try again in 10 minutes.", admDelConfirm:"Delete as admin?", admOk:"Admin mode is on.",
     boardCount:function(n){return n+" posts";}, boardPh:"Share what you were talking about before disconnecting.", boardSubmit:"Post",
     all:"All", pinned:"My post", boardEmpty:"No posts yet. Be the first to leave a note!",
     del:"Delete", confirmDel:"Are you sure you want to delete?", cancel:"Cancel", needContent:"Please enter a message.",
@@ -438,9 +533,9 @@ var store = {
   del:function(k){ try { localStorage.removeItem(k); } catch(_) {} }
 };
 var S = {
-  lang:"ko", tab:"random", screen:"lobby", units:[], nick:"", langMode:"all", unitMode:"all",
+  lang:"ko", tab:"random", screen:"lobby", units:[], bp:[], open:null, nick:"", langMode:"all", unitMode:"all",
   online:0, room:null, partner:"", ended:false,
-  boardUnit:"ALL", posts:[], expanded:{}, pendingDel:null, boardDirty:false, submitting:false,
+  fU:null, fM:null, cpOn:false, showCp:false, admin:false, adminKey:"", pendingCp:false, posts:[], expanded:{}, pendingDel:null, boardDirty:false, submitting:false,
   sock:null, pingTimer:null, reconnectTimer:null, attempt:0, lastPong:Date.now(), outbox:[], lastTyping:0,
   typingHide:null, unlockTimer:null, gaveUp:false, postsAt:0, loadingBoard:false
 };
@@ -452,11 +547,27 @@ function t(key, arg){
   var v = d[key] !== undefined ? d[key] : I18N.ko[key];
   return typeof v === "function" ? v(arg) : v;
 }
-function unitLabel(u){ return u === OTHER ? t("other") : u; }
-function makeNick(){
-  var label = S.units.map(unitLabel).join(" · ");
+/* 선택 키: "u:유닛" 또는 "m:유닛/멤버" (옛 글의 유닛 이름만 있는 값도 처리) */
+function normKey(k){
+  k = String(k || "");
+  if (k.indexOf("u:") === 0 || k.indexOf("m:") === 0) return k;
+  if (!k || k === OTHER) return "";
+  return "u:" + k;
+}
+function keyUnit(k){ return k.indexOf("m:") === 0 ? k.slice(2).split("/")[0] : k.slice(2); }
+function keyLabel(k){ return k.indexOf("m:") === 0 ? k.slice(2).split("/").slice(1).join("/") : k.slice(2); }
+function keyFull(k){ return k.indexOf("m:") === 0 ? keyLabel(k) + " · " + keyUnit(k) : t("unitAllChip", keyUnit(k)); }
+function mkKey(unit, member){ return member ? "m:" + unit + "/" + member : "u:" + unit; }
+function postKeys(p){
+  var arr = (Array.isArray(p.units) && p.units.length) ? p.units : (p.unit ? [p.unit] : []);
+  return arr.map(normKey).filter(Boolean);
+}
+function nickOf(list){
+  var label = list.map(keyLabel).join(" · ");
   return label ? label + " P" : t("defaultNick");
 }
+function makeNick(){ return nickOf(S.units); }
+function boardNick(){ return nickOf(S.bp); }
 function ago(ts){
   if (!ts) return "";
   var s = (Date.now() - ts) / 1000;
@@ -538,7 +649,7 @@ function applyI18n(){
 function syncNick(){
   S.nick = makeNick();
   $("nickPreview").textContent = S.nick;
-  $("boardNick").textContent = S.nick;
+  $("boardNick").textContent = boardNick();
   $("myNickSub").textContent = t("myNickPrefix") + S.nick;
 }
 function syncModes(){
@@ -557,22 +668,55 @@ function renderMatchTags(){
     '<span class="tag">' + esc(S.unitMode === "same_unit" ? t("scopeUnitSame") : t("scopeUnitAll")) + '</span>';
   $("matchTags").innerHTML = h;
 }
-function chipsHtml(){
-  return UNITS.map(function(u){
-    var i = S.units.indexOf(u), sel = i !== -1;
-    return '<button type="button" class="chip' + (sel ? " sel" : "") + '" data-act="unit" data-v="' + esc(u) + '">' +
-      esc(unitLabel(u)) + (sel ? '<span class="n">' + (i + 1) + '</span>' : "") + '</button>';
+function lobbyHtml(){
+  var chips = UNITS.map(function(u){
+    var i = S.units.indexOf(mkKey(u)), sel = i !== -1;
+    return '<button type="button" class="chip' + (sel ? " sel" : "") + '" data-act="lobUnit" data-v="' + esc(u) + '">' +
+      esc(u) + (sel ? '<span class="n">' + (i + 1) + '</span>' : "") + '</button>';
   }).join("");
+  return '<div class="chips lobchips">' + chips + '</div>';
+}
+function boardPickHtml(){
+  var picks = S.bp.length ? S.bp.map(function(k, i){
+    return '<span class="pick' + (k.indexOf("u:") === 0 ? " unit" : "") + '">' + esc(keyFull(k)) +
+      '<button type="button" data-act="pickRm" data-v="' + i + '" aria-label="remove">✕</button></span>';
+  }).join("") : '<span class="placeholder">' + esc(t("pickPh")) + '</span>';
+  var units = UNITS.map(function(u){
+    var n = S.bp.filter(function(k){ return keyUnit(k) === u; }).length;
+    var isOpen = S.open === u;
+    return '<button type="button" class="chip' + (isOpen ? " open" : "") + (n ? " sel" : "") + '" data-act="unitOpen" data-v="' + esc(u) + '">' +
+      esc(u) + (n ? '<span class="n">' + n + '</span>' : "") + '<span class="caret">' + (isOpen ? "▲" : "▼") + '</span></button>';
+  }).join("");
+  var panel = "";
+  if (S.open) {
+    var u = S.open, mem = ROSTER[u] || [];
+    panel = '<div class="panel"><div class="ph"><span>' + esc(u) + '</span><span class="note">' + esc(t("memberHint")) + '</span></div><div class="chips">' +
+      '<button type="button" class="chip all' + (S.bp.indexOf(mkKey(u)) !== -1 ? " sel" : "") + '" data-act="pickUnit" data-v="' + esc(u) + '">' + esc(t("unitAllChip", u)) + '</button>' +
+      mem.map(function(m){
+        return '<button type="button" class="chip m' + (S.bp.indexOf(mkKey(u, m)) !== -1 ? " sel" : "") + '" data-act="pickMember" data-v="' + esc(u) + '" data-m="' + esc(m) + '">' + esc(m) + '</button>';
+      }).join("") + '</div></div>';
+  }
+  return '<div class="bpick stack" style="gap:10px"><div><div class="lrow"><span>' + esc(t("myUnits")) + '</span><span>' + S.bp.length + ' / ' + MAX_PICKS + '</span></div><div class="picks">' + picks + '</div></div>' +
+    '<div><div class="lrow"><span>' + esc(t("unitsLabel")) + '</span><span class="note">' + esc(t("openHint")) + '</span></div><div class="chips row">' + units + '</div></div>' + panel + '</div>';
+}
+function renderFilter(){
+  var f = '<button type="button" class="chip' + (!S.fU ? " sel" : "") + '" data-act="filterUnit" data-v="">' + esc(t("all")) + '</button>' +
+    UNITS.map(function(u){
+      return '<button type="button" class="chip' + (S.fU === u ? " sel" : "") + '" data-act="filterUnit" data-v="' + esc(u) + '">' + esc(u) + '</button>';
+    }).join("");
+  $("filterChips").innerHTML = f;
+  var fm = $("filterMembers");
+  if (!S.fU) { fm.classList.add("hidden"); fm.innerHTML = ""; return; }
+  fm.classList.remove("hidden");
+  fm.innerHTML = '<button type="button" class="chip' + (!S.fM ? " sel" : "") + '" data-act="filterMember" data-v="">' + esc(t("unitAllChip", S.fU)) + '</button>' +
+    (ROSTER[S.fU] || []).map(function(m){
+      return '<button type="button" class="chip' + (S.fM === m ? " sel" : "") + '" data-act="filterMember" data-v="' + esc(m) + '">' + esc(m) + '</button>';
+    }).join("");
 }
 function renderChips(){
-  var h = chipsHtml();
-  $("unitChips").innerHTML = h;
-  $("boardUnitChips").innerHTML = h;
-  var f = ["ALL"].concat(UNITS).map(function(u){
-    return '<button type="button" class="chip' + (S.boardUnit === u ? " sel" : "") + '" data-act="filter" data-v="' + esc(u) + '">' +
-      esc(u === "ALL" ? t("all") : unitLabel(u)) + '</button>';
-  }).join("");
-  $("filterChips").innerHTML = f;
+  $("lobbyPicker").innerHTML = lobbyHtml();
+  $("boardPicker").innerHTML = boardPickHtml();
+  renderFilter();
 }
 
 /* ---------- websocket ---------- */
@@ -682,14 +826,25 @@ function setNotice(msg){
   var el = $("lobbyNotice");
   el.textContent = msg || ""; el.classList.toggle("hidden", !msg);
 }
-function selectUnit(u){
+function toggleLobby(key){
   if (isLocked()) return;
   setNotice("");
-  var i = S.units.indexOf(u);
+  var i = S.units.indexOf(key);
   if (i !== -1) S.units.splice(i, 1);
-  else { if (S.units.length >= MAX_UNITS) S.units.shift(); S.units.push(u); }
+  else { if (S.units.length >= MAX_PICKS) S.units.shift(); S.units.push(key); }
   syncNick(); renderChips(); renderMatchTags();
   if (S.screen === "lobby") send(lobbyPayload("set_lobby"));
+}
+function toggleBoard(key){
+  var i = S.bp.indexOf(key);
+  if (i !== -1) S.bp.splice(i, 1);
+  else { if (S.bp.length >= MAX_PICKS) S.bp.shift(); S.bp.push(key); }
+  syncNick(); renderChips();
+}
+function removeBoard(i){
+  if (i < 0 || i >= S.bp.length) return;
+  S.bp.splice(i, 1);
+  syncNick(); renderChips();
 }
 function startMatching(){
   if (isLocked()) return;
@@ -794,9 +949,9 @@ function setBoardNotice(msg){
 }
 async function api(path, opts){
   var res = await fetch(WORKER_BASE_URL + path, opts);
-  if (res.status === 429) { lockQuota(); throw new Error("quota"); }
   var data = null; try { data = await res.json(); } catch(_) {}
-  if (!res.ok || !data || !data.ok) throw new Error("fail");
+  if (res.status === 429 && !(data && data.error === "LOCKED")) { lockQuota(); throw new Error("quota"); }
+  if (!res.ok || !data || !data.ok) { var er = new Error("fail"); er.code = data && data.error; throw er; }
   return data;
 }
 function postJson(path, body){
@@ -821,15 +976,18 @@ function hasDraft(){
 }
 function cmtHtml(c, post, mine){
   var canDel = c.authorId === clientId || mine;
+  var btn = "";
+  if (c.id && (canDel || S.admin)) {
+    btn = '<button type="button" class="x" data-act="' + (S.admin && !canDel ? "admCmtDel" : "cmtDel") + '" data-p="' + esc(post.id) + '" data-c="' + esc(c.id) + '">' + esc(t("del")) + '</button>';
+  }
   return '<div class="cmt"><div class="h"><span>' + esc(c.authorNick || t("defaultNick")) +
-    '<span class="tm">' + esc(ago(c.createdAt)) + '</span></span>' +
-    (canDel && c.id ? '<button type="button" class="x" data-act="cmtDel" data-p="' + esc(post.id) + '" data-c="' + esc(c.id) + '">' + esc(t("del")) + '</button>' : "") +
+    '<span class="tm">' + esc(ago(c.createdAt)) + '</span></span>' + btn +
     '</div><div class="t">' + esc(c.text) + '</div></div>';
 }
 function postHtml(p, pinned){
   var mine = p.authorId === clientId;
-  var units = (Array.isArray(p.units) && p.units.length) ? p.units : [p.unit || OTHER];
-  var badge = units.map(unitLabel).join(" · ");
+  var keys = postKeys(p);
+  var badge = keys.length ? keys.map(keyLabel).join(" · ") : t("other");
   var cs = Array.isArray(p.comments) ? p.comments : [];
   var exp = !!S.expanded[p.id];
   var vis = (!exp && cs.length > 3) ? cs.slice(-3) : cs;
@@ -840,12 +998,16 @@ function postHtml(p, pinned){
     if (cs.length > 3) ch += '<button type="button" class="link" data-act="toggleCmt" data-p="' + pid + '">' + esc(exp ? t("collapse") : t("expand", cs.length)) + '</button>';
     ch += vis.map(function(c){ return cmtHtml(c, p, mine); }).join("");
   }
-  return '<article class="card post' + (pinned ? " mine" : "") + '">' +
+  var delBtn = "";
+  if (mine) delBtn = '<button type="button" class="btn soft-danger sm" data-act="postDel" data-p="' + pid + '">' + esc(t("del")) + '</button>';
+  else if (S.admin) delBtn = '<button type="button" class="btn admdel sm" data-act="admPostDel" data-p="' + pid + '">' + esc(t("del")) + '</button>';
+  return '<article class="card post' + (pinned ? " mine" : "") + (p.cp ? " cp" : "") + '">' +
     '<div class="post-top"><div class="post-meta">' +
+      (p.cp ? '<span class="badge cp">' + esc(t("cpBadge")) + '</span>' : "") +
       (pinned ? '<span class="badge pin">' + esc(t("pinned")) + '</span>' : "") +
       '<span class="badge">' + esc(badge) + '</span><span class="nick">' + esc(p.nick) + '</span>' +
       '<span class="time">' + esc(ago(p.createdAt)) + '</span></div>' +
-      (mine ? '<button type="button" class="btn soft-danger sm" data-act="postDel" data-p="' + pid + '">' + esc(t("del")) + '</button>' : "") +
+      delBtn +
     '</div>' +
     '<p>' + esc(p.content) + '</p>' +
     '<div class="comments"><div class="label" style="margin:0">' + esc(t("commentCount", cs.length)) + '</div>' + ch +
@@ -857,18 +1019,31 @@ function renderBoardAll(force){
   if (!force && hasDraft()) { S.boardDirty = true; return; }
   S.boardDirty = false;
   var view = $("view-board"), top = view.scrollTop;
+  function matchF(p){
+    if (!S.fU) return true;
+    return postKeys(p).some(function(k){ return S.fM ? k === mkKey(S.fU, S.fM) : keyUnit(k) === S.fU; });
+  }
   var mine = S.posts.filter(function(p){ return p.authorId === clientId; });
-  var others = S.posts.filter(function(p){
-    if (p.authorId === clientId) return false;
-    if (S.boardUnit === "ALL") return true;
-    var u = (Array.isArray(p.units) && p.units.length) ? p.units : [p.unit || OTHER];
-    return u.indexOf(S.boardUnit) !== -1;
-  });
+  var others = S.posts.filter(function(p){ return p.authorId !== clientId && matchF(p); });
+  var cpHiddenN = 0;
+  if (!S.showCp) {
+    var keep = function(p){ if (p.cp) { cpHiddenN++; return false; } return true; };
+    others = others.filter(keep);
+  } else {
+    cpHiddenN = others.filter(function(p){ return p.cp; }).length;
+  }
+  var cpAll = S.posts.filter(function(p){ return p.cp && p.authorId !== clientId && matchF(p); }).length;
+  var bar = $("cpBar");
+  bar.classList.toggle("hidden", !cpAll);
+  $("cpBarText").textContent = S.showCp ? t("cpShowing", cpAll) : t("cpHidden", cpAll);
+  $("cpBarBtn").textContent = S.showCp ? t("cpHideBtn") : t("cpShowBtn");
+  $("cpToggle").classList.toggle("on", S.cpOn);
   $("boardCount").textContent = t("boardCount", mine.length + others.length);
   $("myPosts").innerHTML = mine.map(function(p){ return postHtml(p, true); }).join("");
   $("allPosts").innerHTML = (!mine.length && !others.length)
     ? '<div class="empty">' + esc(t("boardEmpty")) + '</div>'
     : others.map(function(p){ return postHtml(p, false); }).join("");
+  renderAdmin();
   view.scrollTop = top;
 }
 async function createPost(e){
@@ -880,8 +1055,8 @@ async function createPost(e){
   syncNick();
   S.submitting = true; $("postBtn").disabled = true;
   try {
-    var d = await postJson("/board", { authorId:clientId, nick:S.nick, units:S.units.slice(0, MAX_UNITS), content:content });
-    S.posts = d.posts; S.postsAt = Date.now(); inp.value = ""; renderBoardAll(true);
+    var d = await postJson("/board", { authorId:clientId, nick:boardNick(), units:S.bp.slice(0, MAX_PICKS), cp:S.cpOn, content:content });
+    S.posts = d.posts; S.postsAt = Date.now(); inp.value = ""; S.cpOn = false; renderBoardAll(true);
   } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
   finally { S.submitting = false; $("postBtn").disabled = false; }
 }
@@ -892,22 +1067,56 @@ async function addComment(form){
   if (!text) return;
   syncNick();
   try {
-    var d = await postJson("/board/comment", { postId:pid, authorId:clientId, authorNick:S.nick, text:text });
+    var d = await postJson("/board/comment", { postId:pid, authorId:clientId, authorNick:boardNick(), text:text });
     S.posts = d.posts; S.postsAt = Date.now(); S.expanded[pid] = true; inp.value = "";
     renderBoardAll(true);
   } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
 }
-function askDelete(action){ S.pendingDel = action; $("confirmMsg").textContent = t("confirmDel"); $("confirm").classList.add("show"); }
+function admNotice(msg){ var el = $("admNotice"); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); }
+function renderAdmin(){
+  var want = S.admin || location.hash === "#admin";
+  $("admCard").classList.toggle("hidden", !want);
+  $("admKey").placeholder = t("admKeyPh");
+  $("admLoginBtn").textContent = t("admLoginBtn");
+  $("admLogin").classList.toggle("hidden", S.admin);
+  $("admOn").classList.toggle("hidden", !S.admin);
+  $("admOnText").textContent = t("admOnText");
+  $("admOutBtn").textContent = t("admOut");
+}
+function admError(e){
+  if (e && e.code === "LOCKED") { admNotice(t("admLocked")); return; }
+  if (e && e.code === "BAD_KEY") { admNotice(t("admBad")); admOff(); return; }
+  if (!isLocked()) setBoardNotice(t("rtError"));
+}
+function admOff(){
+  S.admin = false; S.adminKey = "";
+  try { sessionStorage.removeItem(ADMIN_SS); } catch(_) {}
+  renderBoardAll(true);
+}
+async function admLogin(){
+  if (isLocked()) return;
+  var key = ($("admKey").value || "").trim();
+  if (!key) return;
+  admNotice("");
+  try {
+    await postJson("/admin/check", { adminKey:key });
+    S.admin = true; S.adminKey = key; $("admKey").value = "";
+    try { sessionStorage.setItem(ADMIN_SS, key); } catch(_) {}
+    toast(t("admOk")); renderBoardAll(true);
+  } catch(e) { admError(e); }
+}
+function askDelete(action){ S.pendingDel = action; $("confirmMsg").textContent = action.adm ? t("admDelConfirm") : t("confirmDel"); $("confirm").classList.add("show"); }
 function closeConfirm(){ S.pendingDel = null; $("confirm").classList.remove("show"); }
 async function doDelete(){
   var a = S.pendingDel; closeConfirm();
   if (!a || isLocked()) return;
   try {
-    var d = a.kind === "post"
-      ? await postJson("/board/delete", { postId:a.p, authorId:clientId })
-      : await postJson("/board/comment/delete", { postId:a.p, commentId:a.c, authorId:clientId });
+    var d;
+    if (a.adm) d = await postJson("/admin/delete", { postId:a.p, commentId:a.c || "", adminKey:S.adminKey });
+    else if (a.kind === "post") d = await postJson("/board/delete", { postId:a.p, authorId:clientId });
+    else d = await postJson("/board/comment/delete", { postId:a.p, commentId:a.c, authorId:clientId });
     S.posts = d.posts; S.postsAt = Date.now(); renderBoardAll(true);
-  } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
+  } catch(e) { if (a.adm) admError(e); else if (!isLocked()) setBoardNotice(t("rtError")); }
 }
 
 /* ---------- events ---------- */
@@ -917,8 +1126,24 @@ document.addEventListener("click", function(e){
   var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
   switch (act) {
     case "tab": if (!isLocked()) setTab(v); break;
-    case "unit": selectUnit(v); break;
-    case "filter": S.boardUnit = v; renderChips(); renderBoardAll(true); break;
+    case "unitOpen": S.open = (S.open === v ? null : v); renderChips(); break;
+    case "lobUnit": toggleLobby(mkKey(v)); break;
+    case "pickUnit": toggleBoard(mkKey(v)); break;
+    case "pickMember": toggleBoard(mkKey(v, el.getAttribute("data-m"))); break;
+    case "pickRm": removeBoard(+v); break;
+    case "filterUnit": S.fU = v || null; S.fM = null; renderFilter(); renderBoardAll(true); break;
+    case "filterMember": S.fM = v || null; renderFilter(); renderBoardAll(true); break;
+    case "cpToggle": S.cpOn = !S.cpOn; $("cpToggle").classList.toggle("on", S.cpOn); break;
+    case "cpShow":
+      if (S.showCp) { S.showCp = false; store.set("enstar_show_cp", "0"); renderBoardAll(true); }
+      else $("cpWarn").classList.add("show");
+      break;
+    case "cpWarnNo": $("cpWarn").classList.remove("show"); break;
+    case "cpWarnYes": $("cpWarn").classList.remove("show"); S.showCp = true; store.set("enstar_show_cp", "1"); renderBoardAll(true); break;
+    case "admLogin": admLogin(); break;
+    case "admLogout": admOff(); break;
+    case "admPostDel": askDelete({ kind:"post", adm:true, p:el.getAttribute("data-p") }); break;
+    case "admCmtDel": askDelete({ kind:"comment", adm:true, p:el.getAttribute("data-p"), c:el.getAttribute("data-c") }); break;
     case "langMode":
       S.langMode = v; store.set("enstar_match_lang_mode", v); syncModes(); send(lobbyPayload("set_lobby")); break;
     case "unitMode":
@@ -937,6 +1162,7 @@ document.addEventListener("click", function(e){
     case "confirmNo": closeConfirm(); break;
   }
 });
+$("cpWarn").addEventListener("click", function(e){ if (e.target === $("cpWarn")) $("cpWarn").classList.remove("show"); });
 $("confirm").addEventListener("click", function(e){ if (e.target === $("confirm")) closeConfirm(); });
 document.addEventListener("submit", function(e){
   var f = e.target;
@@ -983,6 +1209,9 @@ if (window.visualViewport) {
 /* ---------- boot ---------- */
 var sl = store.get("enstar_chat_lang"); if (sl && I18N[sl]) S.lang = sl;
 var sm = store.get("enstar_match_lang_mode"); if (sm === "all" || sm === "same") S.langMode = sm;
+if (store.get("enstar_show_cp") === "1") S.showCp = true;
+try { var ak = sessionStorage.getItem(ADMIN_SS); if (ak && location.hash === "#admin") { S.admin = true; S.adminKey = ak; } } catch(_) {}
+window.addEventListener("hashchange", function(){ renderAdmin(); });
 var su = store.get("enstar_match_unit_mode"); if (su === "all" || su === "same_unit") S.unitMode = su;
 $("langSelect").value = S.lang;
 fitHeight();
