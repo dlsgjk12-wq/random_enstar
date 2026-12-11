@@ -663,4 +663,573 @@
             if (existingIdx !== -1) {
                 selectedUnits.splice(existingIdx, 1);
             } else {
-                if (selectedUnits.length >= 
+                if (selectedUnits.length >= MAX_SELECTED_UNITS) {
+                    selectedUnits.shift();
+                }
+                selectedUnits.push(unit);
+            }
+
+            syncSelectionStateUI();
+            renderUnitButtons();
+        }
+
+        function switchScreen(screen) {
+            currentScreen = screen;
+            document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
+            document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
+            document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
+            syncChatViewportHeight();
+        }
+
+        function clearPresenceTimers() {
+            presenceSyncTimers.forEach(function(timerId) {
+                clearTimeout(timerId);
+            });
+            presenceSyncTimers = [];
+            if (presenceRetryTimer) {
+                clearTimeout(presenceRetryTimer);
+                presenceRetryTimer = null;
+            }
+        }
+
+        function stopOnlinePresence() {
+            clearPresenceTimers();
+            isRealtimeReady = false;
+            if (presenceChannel && supabaseClient) {
+                try {
+                    supabaseClient.removeChannel(presenceChannel);
+                } catch (e) {}
+                presenceChannel = null;
+            }
+        }
+
+        function schedulePresenceFollowupSyncs() {
+            clearPresenceTimers();
+            [1000, 2500, 5000].forEach(function(delayMs) {
+                var timerId = setTimeout(function() {
+                    syncOnlineCountFromChannel();
+                }, delayMs);
+                presenceSyncTimers.push(timerId);
+            });
+        }
+
+        function syncOnlineCountFromChannel() {
+            if (!presenceChannel || currentScreen !== "lobby") return;
+            var state = presenceChannel.presenceState();
+            var count = Object.keys(state).length;
+            if (count > 0 || isRealtimeReady) {
+                onlineUserCount = count;
+                updateOnlineCountDisplay();
+            }
+        }
+
+        function startOnlinePresence() {
+            stopOnlinePresence();
+
+            if (currentScreen !== "lobby") {
+                return;
+            }
+
+            if (!supabaseClient) {
+                onlineUserCount = 0;
+                updateOnlineCountDisplay();
+                return;
+            }
+
+            presenceChannel = supabaseClient.channel("enstar-online-users", {
+                config: { presence: { key: myClientId } }
+            });
+
+            presenceChannel
+                .on("presence", { event: "sync" }, function() {
+                    syncOnlineCountFromChannel();
+                })
+                .on("presence", { event: "join" }, function() {
+                    syncOnlineCountFromChannel();
+                })
+                .on("presence", { event: "leave" }, function() {
+                    syncOnlineCountFromChannel();
+                })
+                .subscribe(function(status) {
+                    if (currentScreen !== "lobby") {
+                        stopOnlinePresence();
+                        return;
+                    }
+                    if (status === "SUBSCRIBED") {
+                        isRealtimeReady = true;
+                        presenceRetryCount = 0;
+                        setLobbyNotice("");
+                        presenceChannel.track({ onlineAt: Date.now() }).then(function() {
+                            syncOnlineCountFromChannel();
+                            schedulePresenceFollowupSyncs();
+                        }).catch(function() {
+                            schedulePresenceFollowupSyncs();
+                        });
+                    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+                        isRealtimeReady = false;
+                        if (presenceRetryCount < 1 && currentScreen === "lobby") {
+                            presenceRetryCount += 1;
+                            presenceRetryTimer = setTimeout(function() {
+                                if (currentScreen === "lobby") {
+                                    startOnlinePresence();
+                                }
+                            }, 3000);
+                        }
+                    }
+                });
+        }
+
+        function startMatching() {
+            if (!supabaseClient) {
+                setLobbyNotice(t("noServerNotice"));
+                return;
+            }
+
+            setLobbyNotice("");
+            setMatchingCapacityNotice("");
+            myNickname = formatChatNickname(selectedUnits);
+            document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
+            syncMatchLangModeUI();
+            switchScreen("matching");
+            stopOnlinePresence();
+            joinRealtimeQueue();
+        }
+
+        function cancelMatching() {
+            cleanupChannels();
+            setMatchingCapacityNotice("");
+            switchScreen("lobby");
+            startOnlinePresence();
+        }
+
+        function joinRealtimeQueue() {
+            cleanupChannels();
+            var matched = false;
+
+            queueDelayNoticeTimer = setTimeout(function() {
+                if (!matched && currentScreen === "matching") {
+                    setMatchingCapacityNotice(t("capacityQueueNotice"));
+                }
+            }, 5000);
+
+            lobbyChannel = supabaseClient.channel("enstar-random-lobby", {
+                config: { presence: { key: myClientId } }
+            });
+
+            function tryMatchPeers() {
+                if (matched || !lobbyChannel || currentScreen !== "matching") return;
+                var state = lobbyChannel.presenceState();
+                var peers = [];
+
+                Object.keys(state).forEach(function(key) {
+                    if (key !== myClientId && state[key] && state[key][0]) {
+                        var peerMeta = state[key][0];
+                        if (isLanguageCompatible(currentLang, matchLangMode, peerMeta.lang, peerMeta.matchLangMode)) {
+                            peers.push({
+                                id: key,
+                                nickname: peerMeta.nickname || t("defaultPartner"),
+                                lang: peerMeta.lang || "ko",
+                                matchLangMode: peerMeta.matchLangMode || "all"
+                            });
+                        }
+                    }
+                });
+
+                if (peers.length > 0) {
+                    peers.sort(function(a, b) { return a.id.localeCompare(b.id); });
+                    var target = peers[0];
+                    if (myClientId < target.id) {
+                        matched = true;
+                        clearMatchingTimers();
+                        setMatchingCapacityNotice("");
+                        var newRoomId = "room-" + myClientId + "-" + target.id + "-" + Date.now();
+                        lobbyChannel.send({
+                            type: "broadcast",
+                            event: "match_found",
+                            payload: {
+                                roomId: newRoomId,
+                                aId: myClientId,
+                                aNick: myNickname,
+                                aLang: currentLang,
+                                aMatchLangMode: matchLangMode,
+                                bId: target.id,
+                                bNick: target.nickname,
+                                bLang: target.lang,
+                                bMatchLangMode: target.matchLangMode
+                            }
+                        });
+                        enterChatRoom(newRoomId, target.nickname);
+                    }
+                }
+            }
+
+            lobbyChannel
+                .on("presence", { event: "sync" }, function() {
+                    tryMatchPeers();
+                })
+                .on("broadcast", { event: "match_found" }, function(msg) {
+                    if (matched) return;
+                    var p = msg.payload || {};
+                    if (p.bId === myClientId && isLanguageCompatible(currentLang, matchLangMode, p.aLang, p.aMatchLangMode)) {
+                        matched = true;
+                        clearMatchingTimers();
+                        setMatchingCapacityNotice("");
+                        enterChatRoom(p.roomId, p.aNick);
+                    }
+                })
+                .subscribe(function(status) {
+                    if (status === "SUBSCRIBED") {
+                        lobbyChannel.track({
+                            nickname: myNickname,
+                            lang: currentLang,
+                            matchLangMode: matchLangMode,
+                            joinedAt: Date.now()
+                        }).then(function() {
+                            tryMatchPeers();
+                        });
+                    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                        clearMatchingTimers();
+                        cleanupChannels();
+                        if (currentScreen === "matching") {
+                            setMatchingCapacityNotice(t("capacityQueueNotice"));
+                            queueRetryTimer = setTimeout(function() {
+                                if (currentScreen === "matching") {
+                                    joinRealtimeQueue();
+                                }
+                            }, QUEUE_RETRY_DELAY_MS);
+                        } else {
+                            switchScreen("lobby");
+                            startOnlinePresence();
+                            setLobbyNotice(t("rtErrorNotice"));
+                        }
+                    }
+                });
+        }
+
+        function markPartnerRoomReady() {
+            clearRoomHandshakeTimer();
+            partnerJoinedRoom = true;
+            updatePartnerStatusIndicator(true);
+        }
+
+        function abortUnconnectedRoom() {
+            if (partnerJoinedRoom || isChatEnded || currentScreen !== "chat") return;
+            cleanupChannels();
+            switchScreen("matching");
+            setMatchingCapacityNotice(t("partnerJoinFailedNotice"));
+            queueRetryTimer = setTimeout(function() {
+                if (currentScreen === "matching") {
+                    joinRealtimeQueue();
+                }
+            }, QUEUE_RETRY_DELAY_MS);
+        }
+
+        function enterChatRoom(roomId, otherNick) {
+            clearPartnerLeaveGraceTimer();
+            clearRoomHandshakeTimer();
+            stopOnlinePresence();
+            if (lobbyChannel && supabaseClient) {
+                try {
+                    supabaseClient.removeChannel(lobbyChannel);
+                } catch (e) {}
+                lobbyChannel = null;
+            }
+
+            currentRoomId = roomId;
+            partnerNickname = otherNick;
+            partnerJoinedRoom = false;
+            isChatEnded = false;
+            lastTypingSentAt = 0;
+
+            document.getElementById("partnerNickHeader").textContent = partnerNickname;
+            document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
+            document.getElementById("chatMessages").innerHTML = "";
+            document.getElementById("chatEndedBar").classList.add("hidden");
+            document.getElementById("chatInput").value = "";
+            document.getElementById("chatInput").disabled = false;
+            document.getElementById("sendMsgBtn").disabled = false;
+            showPartnerTyping(false);
+            updatePartnerStatusIndicator(false);
+
+            switchScreen("chat");
+            appendSystemMessage(partnerNickname + t("connectedSuffix"));
+            appendSystemMessage(t("roomEtiquetteTip"));
+
+            roomHandshakeTimer = setTimeout(function() {
+                abortUnconnectedRoom();
+            }, ROOM_HANDSHAKE_TIMEOUT_MS);
+
+            if (supabaseClient) {
+                roomChannel = supabaseClient.channel(roomId, {
+                    config: { presence: { key: myClientId } }
+                });
+
+                roomChannel
+                    .on("presence", { event: "sync" }, function() {
+                        if (!roomChannel) return;
+                        var state = roomChannel.presenceState();
+                        var peerPresent = Object.keys(state).some(function(k) { return k !== myClientId; });
+                        if (peerPresent) {
+                            markPartnerRoomReady();
+                        }
+                    })
+                    .on("presence", { event: "join" }, function(payload) {
+                        if (payload && payload.key && payload.key !== myClientId) {
+                            clearPartnerLeaveGraceTimer();
+                            markPartnerRoomReady();
+                        }
+                    })
+                    .on("presence", { event: "leave" }, function(payload) {
+                        if (payload && payload.key && payload.key !== myClientId && partnerJoinedRoom && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
+                            partnerLeaveGraceTimer = setTimeout(function() {
+                                if (isChatEnded || !roomChannel) return;
+                                var state = roomChannel.presenceState();
+                                var stillPresent = Object.keys(state).some(function(k) { return k !== myClientId; });
+                                if (!stillPresent) {
+                                    showPartnerTyping(false);
+                                    updatePartnerStatusIndicator(false);
+                                    endChatSession(t("partnerLeft"));
+                                }
+                            }, PARTNER_LEAVE_GRACE_MS);
+                        }
+                    })
+                    .on("broadcast", { event: "room_ready" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
+                            markPartnerRoomReady();
+                        }
+                    })
+                    .on("broadcast", { event: "typing_status" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
+                            markPartnerRoomReady();
+                            showPartnerTyping(Boolean(p.isTyping));
+                        }
+                    })
+                    .on("broadcast", { event: "chat_msg" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId) {
+                            clearPartnerLeaveGraceTimer();
+                            markPartnerRoomReady();
+                            showPartnerTyping(false);
+                            appendChatMessage(p.senderNick || partnerNickname, p.text, false);
+                        }
+                    })
+                    .on("broadcast", { event: "peer_left" }, function(msg) {
+                        var p = msg.payload || {};
+                        if (p.senderId !== myClientId && !isChatEnded) {
+                            clearPartnerLeaveGraceTimer();
+                            showPartnerTyping(false);
+                            updatePartnerStatusIndicator(false);
+                            endChatSession(t("partnerLeft"));
+                        }
+                    })
+                    .subscribe(function(status) {
+                        if (status === "SUBSCRIBED" && roomChannel) {
+                            roomChannel.track({ nickname: myNickname, joinedAt: Date.now() }).then(function() {
+                                if (roomChannel && !isChatEnded) {
+                                    roomChannel.send({
+                                        type: "broadcast",
+                                        event: "room_ready",
+                                        payload: { senderId: myClientId }
+                                    });
+                                }
+                            }).catch(function() {});
+                        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                            abortUnconnectedRoom();
+                        }
+                    });
+            }
+        }
+
+        function handleSendMessage(e) {
+            e.preventDefault();
+            if (isChatEnded || !roomChannel) return;
+
+            var input = document.getElementById("chatInput");
+            var text = (input.value || "").trim();
+            if (!text) return;
+
+            input.value = "";
+            lastTypingSentAt = 0;
+            appendChatMessage(myNickname, text, true);
+
+            roomChannel.send({
+                type: "broadcast",
+                event: "chat_msg",
+                payload: {
+                    senderId: myClientId,
+                    senderNick: myNickname,
+                    text: text
+                }
+            });
+        }
+
+        function appendSystemMessage(text) {
+            var box = document.getElementById("chatMessages");
+            var div = document.createElement("div");
+            div.className = "text-center my-1";
+            div.innerHTML =
+                '<span class="inline-block text-[11px] font-semibold text-sky-700 bg-sky-100/70 border border-sky-200/60 px-3 py-1 rounded-full">' +
+                escapeHtml(text) +
+                '</span>';
+            box.appendChild(div);
+            scrollChatToBottom();
+        }
+
+        function appendChatMessage(senderNick, text, isMine) {
+            var box = document.getElementById("chatMessages");
+            var wrapper = document.createElement("div");
+            wrapper.className = "flex flex-col " + (isMine ? "items-end" : "items-start");
+
+            var label = isMine ? senderNick + t("meTag") : senderNick;
+            var bubbleClass = isMine
+                ? "bg-sky-500 text-white rounded-2xl rounded-tr-xs"
+                : "bg-white text-slate-800 border border-sky-100 rounded-2xl rounded-tl-xs soft-card";
+
+            wrapper.innerHTML =
+                '<span class="text-[10px] font-bold text-slate-400 mb-1 px-1">' + escapeHtml(label) + '</span>' +
+                '<div class="max-w-[80%] px-3.5 py-2 text-xs font-medium leading-relaxed break-words ' + bubbleClass + '">' +
+                    escapeHtml(text) +
+                '</div>';
+
+            box.appendChild(wrapper);
+            scrollChatToBottom();
+        }
+
+        function endChatSession(reasonText) {
+            clearPartnerLeaveGraceTimer();
+            clearRoomHandshakeTimer();
+            isChatEnded = true;
+            showPartnerTyping(false);
+            appendSystemMessage(reasonText);
+            document.getElementById("chatEndedBar").classList.remove("hidden");
+            document.getElementById("chatInput").disabled = true;
+            document.getElementById("sendMsgBtn").disabled = true;
+            scrollChatToBottom();
+        }
+
+        function leaveChatRoom(notifyPeer) {
+            if (notifyPeer && roomChannel && !isChatEnded) {
+                roomChannel.send({
+                    type: "broadcast",
+                    event: "peer_left",
+                    payload: { senderId: myClientId }
+                });
+            }
+            cleanupChannels();
+            backToLobby();
+        }
+
+        function rematchNow() {
+            cleanupChannels();
+            startMatching();
+        }
+
+        function backToLobby() {
+            cleanupChannels();
+            setMatchingCapacityNotice("");
+            switchScreen("lobby");
+            startOnlinePresence();
+        }
+
+        function cleanupChannels() {
+            clearMatchingTimers();
+            clearRoomHandshakeTimer();
+            clearPartnerLeaveGraceTimer();
+            showPartnerTyping(false);
+            if (supabaseClient && lobbyChannel) {
+                try {
+                    supabaseClient.removeChannel(lobbyChannel);
+                } catch (e) {}
+                lobbyChannel = null;
+            }
+            if (supabaseClient && roomChannel) {
+                try {
+                    supabaseClient.removeChannel(roomChannel);
+                } catch (e) {}
+                roomChannel = null;
+            }
+            currentRoomId = null;
+            partnerJoinedRoom = false;
+        }
+
+        function initSupabaseConfig() {
+            var url = (DEFAULT_SUPABASE_CONFIG.url || "").trim();
+            var key = (DEFAULT_SUPABASE_CONFIG.anonKey || "").trim();
+
+            if (url && key && window.supabase) {
+                supabaseClient = window.supabase.createClient(url, key);
+                startOnlinePresence();
+            } else {
+                supabaseClient = null;
+                onlineUserCount = 0;
+                updateOnlineCountDisplay();
+            }
+        }
+
+        window.addEventListener("beforeunload", function() {
+            if (roomChannel && !isChatEnded) {
+                roomChannel.send({
+                    type: "broadcast",
+                    event: "peer_left",
+                    payload: { senderId: myClientId }
+                });
+            }
+        });
+
+        window.addEventListener("resize", function() {
+            syncChatViewportHeight();
+        });
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener("resize", function() {
+                syncChatViewportHeight();
+            });
+            window.visualViewport.addEventListener("scroll", function() {
+                if (currentScreen === "chat") {
+                    scrollChatToBottom();
+                }
+            });
+        }
+
+        document.addEventListener("visibilitychange", function() {
+            if (document.visibilityState === "visible" && supabaseClient) {
+                if (currentScreen === "lobby") {
+                    if (isRealtimeReady && presenceChannel) {
+                        presenceChannel.track({ onlineAt: Date.now() }).then(function() {
+                            syncOnlineCountFromChannel();
+                            schedulePresenceFollowupSyncs();
+                        }).catch(function() {});
+                    } else {
+                        startOnlinePresence();
+                    }
+                }
+                if (roomChannel && !isChatEnded) {
+                    clearPartnerLeaveGraceTimer();
+                    roomChannel.track({ nickname: myNickname, joinedAt: Date.now() });
+                }
+            }
+        });
+
+        window.addEventListener("DOMContentLoaded", function() {
+            var savedLang = localStorage.getItem("enstar_chat_lang");
+            if (savedLang && I18N[savedLang]) {
+                currentLang = savedLang;
+                document.getElementById("langSelect").value = savedLang;
+            }
+            var savedMatchLangMode = localStorage.getItem("enstar_match_lang_mode");
+            if (savedMatchLangMode === "all" || savedMatchLangMode === "same") {
+                matchLangMode = savedMatchLangMode;
+            }
+            renderUnitButtons();
+            initSupabaseConfig();
+            applyLanguageTexts();
+            syncChatViewportHeight();
+        });
+    </script>
+</body>
+</html>
