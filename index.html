@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content">
     <title>랜덤 앙스타 트친 찾기</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         html, body {
@@ -104,14 +105,16 @@
                 <p id="matchingLangInfo" class="text-[11px] font-bold text-slate-500"></p>
                 <h2 id="matchingHeading" class="text-sm font-extrabold text-slate-800">매칭할 트친을 기다리는 중이에요...</h2>
                 <p id="matchingSubheading" class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.</p>
+                <p id="matchingCapacityNotice" class="hidden text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 mt-2"></p>
             </div>
             <button type="button" id="cancelMatchBtn" onclick="cancelMatching()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs transition">
                 매칭 취소
             </button>
         </section>
 
-        <!-- Step 3: 1:1 Random Chat Room View -->
+        <!-- Step 3: 1:1 Random Chat Room View (KakaoTalk-style Fixed Viewport) -->
         <section id="chatView" class="hidden bg-white rounded-2xl border border-sky-100 soft-card flex-1 min-h-0 flex flex-col overflow-hidden">
+            <!-- Chat Room Header -->
             <div class="px-4 py-2.5 border-b border-sky-100 bg-sky-50/70 flex items-center justify-between gap-2 shrink-0">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
@@ -120,13 +123,15 @@
                     </div>
                     <p id="myNickSubHeader" class="text-[10px] font-semibold text-sky-600 truncate mt-0.5"></p>
                 </div>
-                <button type="button" id="leaveRoomBtn" onclick="leaveChatRoom(false)" class="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition shrink-0">
+                <button type="button" id="leaveRoomBtn" onclick="leaveChatRoom(true)" class="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition shrink-0">
                     나가기
                 </button>
             </div>
 
+            <!-- Messages Scroll Area -->
             <div id="chatMessages" class="flex-1 min-h-0 p-3.5 space-y-2.5 overflow-y-auto overscroll-contain bg-[#f8fbff]"></div>
 
+            <!-- Partner Typing Indicator -->
             <div id="typingIndicatorBar" class="hidden px-4 py-1.5 bg-[#f8fbff] border-t border-sky-100/70 flex items-center gap-1.5 shrink-0">
                 <span class="inline-flex items-center gap-0.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 0ms;"></span>
@@ -136,6 +141,7 @@
                 <span id="typingIndicatorText" class="text-[11px] font-bold text-sky-600">입력 중...</span>
             </div>
 
+            <!-- Ended Banner (Shown when partner leaves) -->
             <div id="chatEndedBar" class="hidden px-4 py-3 bg-sky-50 border-t border-sky-100 flex items-center justify-between gap-2 shrink-0">
                 <span id="chatEndedText" class="text-xs font-bold text-slate-600">대화가 종료되었어요.</span>
                 <div class="flex items-center gap-1.5">
@@ -148,6 +154,7 @@
                 </div>
             </div>
 
+            <!-- Chat Input Form -->
             <form id="chatInputForm" onsubmit="handleSendMessage(event)" class="p-2.5 border-t border-sky-100 bg-white flex items-center gap-2 shrink-0">
                 <input type="text" id="chatInput" maxlength="300" autocomplete="off" onfocus="scrollChatToBottomDelayed()" oninput="handleChatInputTyping()" placeholder="메시지를 입력하세요..." class="flex-1 min-w-0 border border-sky-100 rounded-xl px-3.5 py-2.5 text-[16px] sm:text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300">
                 <button type="submit" id="sendMsgBtn" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition shrink-0">
@@ -159,8 +166,10 @@
     </main>
 
     <script>
-        var WORKER_HTTP_URL = "https://snowy-cake-bd6f.dlsgjk12.workers.dev";
-        var WORKER_WS_URL = "wss://snowy-cake-bd6f.dlsgjk12.workers.dev/ws";
+        var DEFAULT_SUPABASE_CONFIG = {
+            url: "https://jngrcqseyupvkhcidovy.supabase.co",
+            anonKey: "sb_publishable_ZkYWFTbyCVsXA9Dtmc6lcw_fCkFQmbr"
+        };
 
         var OTHER_OPTION_KEY = "__OTHER__";
 
@@ -186,6 +195,9 @@
         ];
 
         var MAX_SELECTED_UNITS = 2;
+        var ROOM_HANDSHAKE_TIMEOUT_MS = 7500;
+        var PARTNER_LEAVE_GRACE_MS = 4500;
+        var QUEUE_RETRY_DELAY_MS = 4000;
 
         var I18N = {
             ko: {
@@ -204,10 +216,13 @@
                 matchingLangScopeSame: "매칭 범위: 한국어 (KR)만",
                 defaultMyNick: "앙스타 P",
                 startMatch: "랜덤 트친 찾기",
-                noServerNotice: "서버에 연결 중이에요. 잠시 후 다시 시도해 주세요.",
+                noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
+                rtErrorNotice: "접속 한도로 인해 연결이 지연되고 있어요. 자리가 나는 대로 다시 매칭을 시도해 주세요.",
                 matchingUnitPrefix: "입장 닉네임: ",
                 matchingHeading: "매칭할 트친을 기다리는 중이에요...",
                 matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
+                capacityQueueNotice: "접속 한도로 인해 매칭이 잠시 지연되고 있어요. 자리가 나는 대로 매칭을 이어갈게요.",
+                partnerJoinFailedNotice: "접속 한도나 연결 문제로 상대방이 방에 들어오지 못해 매칭을 취소했어요. 자리가 나는 대로 다시 매칭을 시도해 주세요.",
                 cancelMatch: "매칭 취소",
                 defaultPartner: "상대방 P",
                 myNickPrefix: "내 닉네임: ",
@@ -239,10 +254,13 @@
                 matchingLangScopeSame: "マッチング対象: 日本語 (JP) のみ",
                 defaultMyNick: "あんスタ P",
                 startMatch: "ランダムP友達探し",
-                noServerNotice: "サーバーに接続中です。しばらくしてからもう一度お試しください。",
+                noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
+                rtErrorNotice: "接続上限の影響で接続が遅れています。空きが出次第、再マッチングをお試しください。",
                 matchingUnitPrefix: "表示名: ",
                 matchingHeading: "マッチング相手を待っています...",
                 matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
+                capacityQueueNotice: "同時接続上限の影響でマッチングが一時的に遅れています。空きが出次第つなぎます。",
+                partnerJoinFailedNotice: "接続上限や通信の影響で相手が入室できなかったためマッチングを取り消しました。空きが出次第お試しください。",
                 cancelMatch: "キャンセル",
                 defaultPartner: "相手 P",
                 myNickPrefix: "自分の表示名: ",
@@ -274,10 +292,13 @@
                 matchingLangScopeSame: "Matching Scope: English (EN) Only",
                 defaultMyNick: "Enstars P",
                 startMatch: "Find Random P",
-                noServerNotice: "Connecting to server. Please try again in a moment.",
+                noServerNotice: "Connection is being initialized. Please try again in a moment.",
+                rtErrorNotice: "Matching is delayed due to the connection limit. Please try again as slots open up.",
                 matchingUnitPrefix: "Nickname: ",
                 matchingHeading: "Waiting for a P to match...",
                 matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
+                capacityQueueNotice: "Matching is temporarily delayed due to the concurrent connection limit. We will connect you as spots open.",
+                partnerJoinFailedNotice: "Matching was canceled because your partner could not join the room due to connection limits. Please try again as spots open.",
                 cancelMatch: "Cancel",
                 defaultPartner: "Partner P",
                 myNickPrefix: "My Name: ",
@@ -299,22 +320,26 @@
         var matchLangMode = "all";
         var currentScreen = "lobby";
         var onlineUserCount = 0;
+        var isRealtimeReady = false;
         var selectedUnits = [];
         var myNickname = "";
-        var myClientId = sessionStorage.getItem("enstar_ws_client_id");
-        if (!myClientId) {
-            myClientId = "user-" + Math.random().toString(36).slice(2, 10);
-            sessionStorage.setItem("enstar_ws_client_id", myClientId);
-        }
-
-        var ws = null;
-        var wsReconnectTimer = null;
-        var wsPingTimer = null;
-        var manualDisconnect = false;
+        var myClientId = "user-" + Math.random().toString(36).slice(2, 10);
+        var supabaseClient = null;
+        var presenceChannel = null;
+        var lobbyChannel = null;
+        var roomChannel = null;
         var currentRoomId = null;
         var partnerNickname = "";
+        var partnerJoinedRoom = false;
         var isChatEnded = false;
+        var presenceSyncTimers = [];
+        var presenceRetryTimer = null;
+        var presenceRetryCount = 0;
+        var queueRetryTimer = null;
+        var queueDelayNoticeTimer = null;
+        var roomHandshakeTimer = null;
         var partnerTypingHideTimer = null;
+        var partnerLeaveGraceTimer = null;
         var chatScrollTimer = null;
         var lastTypingSentAt = 0;
 
@@ -333,18 +358,10 @@
         }
 
         function getUnitDisplayLabel(unitKey) {
-            return unitKey === OTHER_OPTION_KEY ? t("otherUnitLabel") : unitKey;
-        }
-
-        function formatSelectedLabel(units) {
-            if (!units || units.length === 0) return "";
-            return units.map(getUnitDisplayLabel).join(" · ");
-        }
-
-        function formatChatNickname(unitsOrLabel) {
-            var label = Array.isArray(unitsOrLabel) ? formatSelectedLabel(unitsOrLabel) : String(unitsOrLabel || "");
-            if (!label) return t("defaultMyNick");
-            return label + " P";
+            if (unitKey === OTHER_OPTION_KEY) {
+                return t("otherUnitLabel");
+            }
+            return unitKey;
         }
 
         function scrollChatToBottom() {
@@ -354,8 +371,12 @@
         }
 
         function scrollChatToBottomDelayed() {
-            if (chatScrollTimer) clearTimeout(chatScrollTimer);
-            chatScrollTimer = setTimeout(scrollChatToBottom, 180);
+            if (chatScrollTimer) {
+                clearTimeout(chatScrollTimer);
+            }
+            chatScrollTimer = setTimeout(function() {
+                scrollChatToBottom();
+            }, 180);
         }
 
         function syncChatViewportHeight() {
@@ -363,6 +384,7 @@
             var mainEl = document.getElementById("mainContainer");
             var headerEl = document.getElementById("mainHeader");
             var chatViewEl = document.getElementById("chatView");
+
             if (!bodyEl || !mainEl || !chatViewEl) return;
 
             if (currentScreen === "chat") {
@@ -370,6 +392,7 @@
                 var availableHeight = vv ? vv.height : window.innerHeight;
                 var headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
                 var roomHeight = Math.max(320, Math.round(availableHeight - headerHeight - 20));
+
                 bodyEl.classList.remove("min-h-dvh");
                 bodyEl.classList.add("h-dvh", "overflow-hidden");
                 mainEl.classList.remove("pt-4", "pb-6");
@@ -387,10 +410,24 @@
             }
         }
 
+        function formatSelectedLabel(units) {
+            if (!units || units.length === 0) return "";
+            return units.map(getUnitDisplayLabel).join(" · ");
+        }
+
+        function formatChatNickname(unitsOrLabel) {
+            var label = Array.isArray(unitsOrLabel) ? formatSelectedLabel(unitsOrLabel) : String(unitsOrLabel || "");
+            if (!label) return t("defaultMyNick");
+            return label + " P";
+        }
+
         function syncSelectionStateUI() {
             myNickname = formatChatNickname(selectedUnits);
+
             var previewEl = document.getElementById("unitPreview");
-            if (previewEl) previewEl.textContent = myNickname;
+            if (previewEl) {
+                previewEl.textContent = myNickname;
+            }
         }
 
         function syncMatchLangModeUI() {
@@ -422,17 +459,54 @@
             matchLangMode = mode;
             localStorage.setItem("enstar_match_lang_mode", mode);
             syncMatchLangModeUI();
-            sendWsMessage({
-                type: "set_lobby",
-                nick: myNickname,
-                lang: currentLang,
-                matchLangMode: matchLangMode
-            });
+        }
+
+        function isLanguageCompatible(myLang, myMode, peerLang, peerMode) {
+            var normMyLang = myLang || "ko";
+            var normMyMode = myMode || "all";
+            var normPeerLang = peerLang || "ko";
+            var normPeerMode = peerMode || "all";
+
+            var iAcceptPeer = (normMyMode === "all") || (normMyLang === normPeerLang);
+            var peerAcceptsMe = (normPeerMode === "all") || (normPeerLang === normMyLang);
+            return iAcceptPeer && peerAcceptsMe;
+        }
+
+        function setMatchingCapacityNotice(msg) {
+            var el = document.getElementById("matchingCapacityNotice");
+            if (!el) return;
+            if (!msg) {
+                el.textContent = "";
+                el.classList.add("hidden");
+            } else {
+                el.textContent = msg;
+                el.classList.remove("hidden");
+            }
+        }
+
+        function clearMatchingTimers() {
+            if (queueRetryTimer) {
+                clearTimeout(queueRetryTimer);
+                queueRetryTimer = null;
+            }
+            if (queueDelayNoticeTimer) {
+                clearTimeout(queueDelayNoticeTimer);
+                queueDelayNoticeTimer = null;
+            }
+        }
+
+        function clearRoomHandshakeTimer() {
+            if (roomHandshakeTimer) {
+                clearTimeout(roomHandshakeTimer);
+                roomHandshakeTimer = null;
+            }
         }
 
         function updateOnlineCountDisplay() {
             var el = document.getElementById("onlineCountText");
-            if (el) el.textContent = t("onlineCount", onlineUserCount);
+            if (el) {
+                el.textContent = t("onlineCount", onlineUserCount);
+            }
         }
 
         function updatePartnerStatusIndicator(active) {
@@ -441,6 +515,13 @@
             dot.className = active
                 ? "w-2 h-2 rounded-full bg-emerald-400 shrink-0"
                 : "w-2 h-2 rounded-full bg-slate-300 shrink-0";
+        }
+
+        function clearPartnerLeaveGraceTimer() {
+            if (partnerLeaveGraceTimer) {
+                clearTimeout(partnerLeaveGraceTimer);
+                partnerLeaveGraceTimer = null;
+            }
         }
 
         function showPartnerTyping(isTyping) {
@@ -465,27 +546,29 @@
             }
         }
 
-        function sendWsMessage(obj) {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify(obj));
-                return true;
-            }
-            return false;
-        }
-
         function sendTypingSignal(isTyping) {
-            if (isChatEnded || !isTyping) return;
+            if (!roomChannel || isChatEnded || !isTyping) return;
             var now = Date.now();
             if (now - lastTypingSentAt < 900) return;
             lastTypingSentAt = now;
-            sendWsMessage({ type: "typing", isTyping: true });
+
+            roomChannel.send({
+                type: "broadcast",
+                event: "typing_status",
+                payload: {
+                    senderId: myClientId,
+                    isTyping: true
+                }
+            });
         }
 
         function handleChatInputTyping() {
             if (isChatEnded) return;
             var input = document.getElementById("chatInput");
             var val = (input && input.value ? input.value : "").trim();
-            if (val.length > 0) sendTypingSignal(true);
+            if (val.length > 0) {
+                sendTypingSignal(true);
+            }
         }
 
         function applyLanguageTexts() {
@@ -508,13 +591,24 @@
             document.getElementById("chatInput").placeholder = t("inputPlaceholder");
             document.getElementById("sendMsgBtn").textContent = t("send");
 
+            var capEl = document.getElementById("matchingCapacityNotice");
+            if (capEl && !capEl.classList.contains("hidden")) {
+                capEl.textContent = t("capacityQueueNotice");
+            }
+
             renderUnitButtons();
             syncSelectionStateUI();
             syncMatchLangModeUI();
 
             document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
             document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
-            document.getElementById("partnerNickHeader").textContent = partnerNickname || t("defaultPartner");
+
+            if (partnerNickname) {
+                document.getElementById("partnerNickHeader").textContent = partnerNickname;
+            } else {
+                document.getElementById("partnerNickHeader").textContent = t("defaultPartner");
+            }
+
             updateOnlineCountDisplay();
         }
 
@@ -523,21 +617,6 @@
             currentLang = lang;
             localStorage.setItem("enstar_chat_lang", lang);
             applyLanguageTexts();
-            if (currentScreen === "matching") {
-                sendWsMessage({
-                    type: "join_queue",
-                    nick: myNickname,
-                    lang: currentLang,
-                    matchLangMode: matchLangMode
-                });
-            } else {
-                sendWsMessage({
-                    type: "set_lobby",
-                    nick: myNickname,
-                    lang: currentLang,
-                    matchLangMode: matchLangMode
-                });
-            }
         }
 
         function setLobbyNotice(msg) {
@@ -584,277 +663,4 @@
             if (existingIdx !== -1) {
                 selectedUnits.splice(existingIdx, 1);
             } else {
-                if (selectedUnits.length >= MAX_SELECTED_UNITS) {
-                    selectedUnits.shift();
-                }
-                selectedUnits.push(unit);
-            }
-
-            renderUnitButtons();
-            syncSelectionStateUI();
-            sendWsMessage({
-                type: "set_lobby",
-                nick: myNickname,
-                lang: currentLang,
-                matchLangMode: matchLangMode
-            });
-        }
-
-        function showScreen(screen) {
-            currentScreen = screen;
-            document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
-            document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
-            document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
-            syncChatViewportHeight();
-        }
-
-        function appendSystemMessage(text) {
-            var box = document.getElementById("chatMessages");
-            var div = document.createElement("div");
-            div.className = "text-center py-1";
-            div.innerHTML = '<span class="inline-block text-[10px] font-bold text-slate-500 bg-white/90 border border-sky-100 px-2.5 py-1 rounded-full">' + escapeHtml(text) + '</span>';
-            box.appendChild(div);
-            scrollChatToBottom();
-        }
-
-        function appendChatMessage(senderNick, text, isMine) {
-            var box = document.getElementById("chatMessages");
-            var wrapper = document.createElement("div");
-            wrapper.className = isMine ? "flex flex-col items-end" : "flex flex-col items-start";
-
-            var nameEl = document.createElement("span");
-            nameEl.className = "text-[10px] font-bold text-slate-400 px-1 mb-0.5";
-            nameEl.textContent = isMine ? (senderNick + t("meTag")) : senderNick;
-
-            var bubble = document.createElement("div");
-            bubble.className = isMine
-                ? "max-w-[78%] px-3.5 py-2 rounded-2xl rounded-tr-sm bg-sky-500 text-white text-xs font-medium break-words shadow-2xs"
-                : "max-w-[78%] px-3.5 py-2 rounded-2xl rounded-tl-sm bg-white border border-sky-100 text-slate-700 text-xs font-medium break-words shadow-2xs";
-            bubble.textContent = text;
-
-            wrapper.appendChild(nameEl);
-            wrapper.appendChild(bubble);
-            box.appendChild(wrapper);
-            scrollChatToBottom();
-        }
-
-        function enterChatRoom(roomId, peerNick) {
-            currentRoomId = roomId;
-            partnerNickname = peerNick || t("defaultPartner");
-            isChatEnded = false;
-            lastTypingSentAt = 0;
-
-            document.getElementById("partnerNickHeader").textContent = partnerNickname;
-            document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
-            document.getElementById("chatMessages").innerHTML = "";
-            document.getElementById("chatEndedBar").classList.add("hidden");
-            document.getElementById("chatInputForm").classList.remove("hidden");
-            document.getElementById("chatInput").disabled = false;
-            document.getElementById("sendMsgBtn").disabled = false;
-            document.getElementById("chatInput").value = "";
-            showPartnerTyping(false);
-            updatePartnerStatusIndicator(true);
-
-            showScreen("chat");
-            appendSystemMessage(partnerNickname + t("connectedSuffix"));
-            appendSystemMessage(t("roomEtiquetteTip"));
-        }
-
-        function markChatEnded(reasonText) {
-            if (isChatEnded) return;
-            isChatEnded = true;
-            showPartnerTyping(false);
-            updatePartnerStatusIndicator(false);
-            appendSystemMessage(reasonText || t("partnerLeft"));
-            document.getElementById("chatEndedBar").classList.remove("hidden");
-            document.getElementById("chatInputForm").classList.add("hidden");
-            document.getElementById("chatInput").disabled = true;
-            document.getElementById("sendMsgBtn").disabled = true;
-            scrollChatToBottom();
-        }
-
-        function startMatching() {
-            setLobbyNotice("");
-            syncSelectionStateUI();
-            document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
-            syncMatchLangModeUI();
-
-            if (!ws || ws.readyState !== WebSocket.OPEN) {
-                connectWebSocket();
-                setLobbyNotice(t("noServerNotice"));
-                return;
-            }
-
-            showScreen("matching");
-            sendWsMessage({
-                type: "join_queue",
-                nick: myNickname,
-                lang: currentLang,
-                matchLangMode: matchLangMode
-            });
-        }
-
-        function cancelMatching() {
-            sendWsMessage({ type: "cancel_queue" });
-            showScreen("lobby");
-        }
-
-        function leaveChatRoom() {
-            sendWsMessage({ type: "leave_room" });
-            currentRoomId = null;
-            partnerNickname = "";
-            showScreen("lobby");
-        }
-
-        function rematchNow() {
-            syncSelectionStateUI();
-            document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
-            syncMatchLangModeUI();
-            currentRoomId = null;
-            partnerNickname = "";
-            showScreen("matching");
-            sendWsMessage({
-                type: "rematch",
-                nick: myNickname,
-                lang: currentLang,
-                matchLangMode: matchLangMode
-            });
-        }
-
-        function backToLobby() {
-            sendWsMessage({ type: "set_lobby", nick: myNickname, lang: currentLang, matchLangMode: matchLangMode });
-            currentRoomId = null;
-            partnerNickname = "";
-            showScreen("lobby");
-        }
-
-        function handleSendMessage(event) {
-            event.preventDefault();
-            if (isChatEnded) return;
-            var input = document.getElementById("chatInput");
-            var text = (input.value || "").trim();
-            if (!text) return;
-
-            var ok = sendWsMessage({ type: "chat_msg", text: text });
-            if (!ok) return;
-
-            input.value = "";
-            appendChatMessage(myNickname, text, true);
-            input.focus();
-        }
-
-        function handleServerMessage(msg) {
-            if (!msg || !msg.type) return;
-
-            if (msg.type === "online_count") {
-                onlineUserCount = Number(msg.count || 0);
-                updateOnlineCountDisplay();
-                return;
-            }
-
-            if (msg.type === "matched") {
-                enterChatRoom(msg.roomId, msg.partnerNick);
-                return;
-            }
-
-            if (msg.type === "chat_msg") {
-                showPartnerTyping(false);
-                appendChatMessage(msg.senderNick || partnerNickname || t("defaultPartner"), msg.text || "", false);
-                return;
-            }
-
-            if (msg.type === "typing") {
-                showPartnerTyping(Boolean(msg.isTyping));
-                return;
-            }
-
-            if (msg.type === "peer_left") {
-                markChatEnded(t("partnerLeft"));
-            }
-        }
-
-        function connectWebSocket() {
-            if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-                return;
-            }
-            if (wsReconnectTimer) {
-                clearTimeout(wsReconnectTimer);
-                wsReconnectTimer = null;
-            }
-
-            var params = new URLSearchParams({
-                clientId: myClientId,
-                nick: myNickname || t("defaultMyNick"),
-                lang: currentLang,
-                matchLangMode: matchLangMode
-            });
-
-            ws = new WebSocket(WORKER_WS_URL + "?" + params.toString());
-
-            ws.addEventListener("open", function() {
-                setLobbyNotice("");
-                if (wsPingTimer) clearInterval(wsPingTimer);
-                wsPingTimer = setInterval(function() {
-                    sendWsMessage({ type: "ping" });
-                }, 25000);
-
-                if (currentScreen === "matching") {
-                    sendWsMessage({
-                        type: "join_queue",
-                        nick: myNickname,
-                        lang: currentLang,
-                        matchLangMode: matchLangMode
-                    });
-                } else if (currentScreen === "lobby") {
-                    sendWsMessage({
-                        type: "set_lobby",
-                        nick: myNickname,
-                        lang: currentLang,
-                        matchLangMode: matchLangMode
-                    });
-                }
-            });
-
-            ws.addEventListener("message", function(event) {
-                try {
-                    var data = JSON.parse(event.data);
-                    handleServerMessage(data);
-                } catch (e) {}
-            });
-
-            ws.addEventListener("close", function() {
-                if (wsPingTimer) {
-                    clearInterval(wsPingTimer);
-                    wsPingTimer = null;
-                }
-                if (currentScreen === "chat" && !isChatEnded) {
-                    markChatEnded(t("partnerLeft"));
-                }
-                if (!manualDisconnect) {
-                    wsReconnectTimer = setTimeout(connectWebSocket, 2000);
-                }
-            });
-
-            ws.addEventListener("error", function() {});
-        }
-
-        window.addEventListener("resize", syncChatViewportHeight);
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener("resize", syncChatViewportHeight);
-        }
-
-        var savedLang = localStorage.getItem("enstar_chat_lang");
-        if (savedLang && I18N[savedLang]) currentLang = savedLang;
-
-        var savedMatchLangMode = localStorage.getItem("enstar_match_lang_mode");
-        if (savedMatchLangMode === "all" || savedMatchLangMode === "same") {
-            matchLangMode = savedMatchLangMode;
-        }
-
-        document.getElementById("langSelect").value = currentLang;
-        applyLanguageTexts();
-        showScreen("lobby");
-        connectWebSocket();
-    </script>
-</body>
-</html>
+                if (selectedUnits.length >= 
