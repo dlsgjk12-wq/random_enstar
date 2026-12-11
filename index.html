@@ -49,7 +49,7 @@
     </div>
 
     <!-- 메인 모드 탭 -->
-    <div class="max-w-lg mx-auto px-4 pb-2.5 flex gap-2">
+    <div id="topModeTabs" class="max-w-lg mx-auto px-4 pb-2.5 flex gap-2">
       <button type="button" id="tabRandomBtn" onclick="switchTopTab('random')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-500 text-white shadow-2xs">
         <i class="fa-solid fa-shuffle mr-1"></i>
         <span id="tabRandomLabel">1:1 랜덤 트친 찾기</span>
@@ -63,6 +63,18 @@
 
   <!-- 메인 컨테이너 -->
   <main id="mainContainer" class="max-w-lg mx-auto w-full px-4 pt-4 pb-6 flex-1 flex flex-col min-h-0 space-y-3.5">
+
+    <!-- ================= 일일 한도 도달 잠금 화면 ================= -->
+    <section id="quotaLockView" class="hidden bg-white rounded-2xl p-6 border border-rose-200 soft-card text-center space-y-3 my-auto">
+      <div class="w-12 h-12 mx-auto rounded-full bg-rose-50 text-rose-500 flex items-center justify-center">
+        <i class="fa-solid fa-ban text-lg"></i>
+      </div>
+      <h2 id="quotaLockHeading" class="text-sm font-extrabold text-sky-950">오늘 이용 한도에 도달했어요!</h2>
+      <p id="quotaLockDesc" class="text-xs text-slate-500 leading-relaxed">
+        일일 무료 요청 한도(100,000건)가 차서 잠시 접속을 막아 두었어요.<br />
+        한도가 초기화되면 다시 열릴게요!
+      </p>
+    </section>
 
     <!-- ================= 1:1 랜덤 매칭 영역 ================= -->
     <div id="randomModeWrapper" class="space-y-3.5 flex-1 flex flex-col min-h-0">
@@ -303,6 +315,7 @@
     var WORKER_BASE_URL = "https://chat-server.dlsgjk12.workers.dev";
     var WORKER_WS_URL = "wss://chat-server.dlsgjk12.workers.dev/ws";
     var OTHER_OPTION_KEY = "OTHER";
+    var QUOTA_LOCK_STORAGE_KEY = "enstar_daily_quota_locked";
 
     var LOGO_UNITS = [
       "fine", "Trickstar", "流星隊", "ALKALOID", "Eden", "Valkyrie",
@@ -343,6 +356,9 @@
         startMatch: "랜덤 트친 찾기",
         noServerNotice: "서버에 연결하는 중이에요. 잠시 후 다시 시도해 주세요.",
         rtErrorNotice: "서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.",
+        sendFailedNotice: "상대방과 연결이 불안정해 메시지가 전달되지 않았어요. 잠시 후 다시 시도해 주세요.",
+        quotaLockHeading: "오늘 이용 한도에 도달했어요!",
+        quotaLockDesc: "일일 무료 요청 한도(100,000건)가 차서 잠시 접속을 막아 두었어요.<br />한도가 초기화되면 다시 열릴게요!",
         matchingUnitPrefix: "입장 닉네임: ",
         matchingHeading: "매칭할 트친을 기다리는 중이에요...",
         matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
@@ -419,6 +435,9 @@
         startMatch: "ランダムP友達探し",
         noServerNotice: "サーバーに接続中です。しばらくしてからもう一度お試しください。",
         rtErrorNotice: "接続が不安定です。しばらくしてからもう一度お試しください。",
+        sendFailedNotice: "相手との接続が不安定でメッセージが届きませんでした。しばらくしてから再度お試しください。",
+        quotaLockHeading: "本日の利用上限に達しました！",
+        quotaLockDesc: "1日の無料リクエスト上限に達したため、一時的にアクセスを停止しています。<br />リセット後にまたご利用いただけます！",
         matchingUnitPrefix: "表示名: ",
         matchingHeading: "マッチング相手を待っています...",
         matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
@@ -495,6 +514,9 @@
         startMatch: "Find Random P",
         noServerNotice: "Connecting to server. Please try again in a moment.",
         rtErrorNotice: "Connection lost. Please try again in a moment.",
+        sendFailedNotice: "Message could not be delivered due to an unstable connection. Please try again shortly.",
+        quotaLockHeading: "Daily usage limit reached!",
+        quotaLockDesc: "Access is temporarily paused because the daily free request limit was reached.<br />It will reopen once the quota resets!",
         matchingUnitPrefix: "Nickname: ",
         matchingHeading: "Waiting for a P to match...",
         matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
@@ -586,6 +608,75 @@
       return typeof val === "function" ? val(arg) : val;
     }
 
+    function isQuotaLocked() {
+      return localStorage.getItem(QUOTA_LOCK_STORAGE_KEY) === "1";
+    }
+
+    function setQuotaLocked(locked) {
+      if (locked) {
+        localStorage.setItem(QUOTA_LOCK_STORAGE_KEY, "1");
+      } else {
+        localStorage.removeItem(QUOTA_LOCK_STORAGE_KEY);
+      }
+      applyQuotaLockUI();
+      if (!locked) {
+        loadBoardPosts();
+        connectWebSocket(true);
+      }
+    }
+
+    function applyQuotaLockUI() {
+      var lockEl = document.getElementById("quotaLockView");
+      var randomWrap = document.getElementById("randomModeWrapper");
+      var boardView = document.getElementById("boardView");
+      var tabsEl = document.getElementById("topModeTabs");
+      var headingEl = document.getElementById("quotaLockHeading");
+      var descEl = document.getElementById("quotaLockDesc");
+
+      if (headingEl) headingEl.textContent = t("quotaLockHeading");
+      if (descEl) descEl.innerHTML = t("quotaLockDesc");
+      if (!lockEl) return;
+
+      if (isQuotaLocked()) {
+        lockEl.classList.remove("hidden");
+        if (randomWrap) randomWrap.classList.add("hidden");
+        if (boardView) boardView.classList.add("hidden");
+        if (tabsEl) tabsEl.classList.add("hidden");
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        if (pingInterval) {
+          clearInterval(pingInterval);
+          pingInterval = null;
+        }
+        if (socket) {
+          try { socket.close(1000, "quota_locked"); } catch (_) {}
+          socket = null;
+        }
+        setWsBadgeStatus("reconnecting");
+      } else {
+        lockEl.classList.add("hidden");
+        if (tabsEl) tabsEl.classList.remove("hidden");
+        if (currentTopTab === "board") {
+          if (boardView) boardView.classList.remove("hidden");
+          if (randomWrap) randomWrap.classList.add("hidden");
+        } else {
+          if (randomWrap) randomWrap.classList.remove("hidden");
+          if (boardView) boardView.classList.add("hidden");
+        }
+      }
+      syncChatViewportHeight();
+    }
+
+    function handleQuotaResponseStatus(status) {
+      if (status === 429) {
+        setQuotaLocked(true);
+        return true;
+      }
+      return false;
+    }
+
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, "&amp;")
@@ -640,6 +731,7 @@
     }
 
     function openAdminModal() {
+      if (isQuotaLocked()) return;
       var modal = document.getElementById("adminModal");
       var input = document.getElementById("adminKeyInput");
       var errEl = document.getElementById("adminModalError");
@@ -669,6 +761,7 @@
     }
 
     async function verifyAndSetAdminKey(keyToVerify, showErrorInModal) {
+      if (isQuotaLocked()) return false;
       var trimmed = String(keyToVerify || "");
       if (!trimmed) {
         clearAdminKey();
@@ -681,6 +774,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ adminKey: trimmed })
         });
+        if (handleQuotaResponseStatus(res.status)) return false;
         if (!res.ok) {
           throw new Error("AUTH_FAILED");
         }
@@ -773,6 +867,7 @@
     }
 
     function switchTopTab(tab) {
+      if (isQuotaLocked()) return;
       currentTopTab = tab === "board" ? "board" : "random";
 
       var randomBtn = document.getElementById("tabRandomBtn");
@@ -785,7 +880,9 @@
         boardView.classList.remove("hidden");
         boardBtn.className = "flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-500 text-white shadow-2xs";
         randomBtn.className = "flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-50 text-sky-800 border border-sky-100 hover:bg-sky-100/70";
-        loadBoardPosts();
+        if (!boardPosts.length) {
+          loadBoardPosts();
+        }
         syncSelectionStateUI();
         syncAdminButtonUI();
         renderBoardUnitGrid();
@@ -820,7 +917,7 @@
       var chatViewEl = document.getElementById("chatView");
       if (!bodyEl || !mainEl || !chatViewEl) return;
 
-      if (currentTopTab === "random" && currentScreen === "chat") {
+      if (!isQuotaLocked() && currentTopTab === "random" && currentScreen === "chat") {
         var vv = window.visualViewport;
         var availableHeight = vv ? vv.height : window.innerHeight;
         var headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
@@ -896,6 +993,7 @@
     }
 
     function setMatchLangMode(mode) {
+      if (isQuotaLocked()) return;
       if (mode !== "all" && mode !== "same") return;
       matchLangMode = mode;
       localStorage.setItem("enstar_match_lang_mode", mode);
@@ -911,6 +1009,7 @@
     }
 
     function setMatchUnitMode(mode) {
+      if (isQuotaLocked()) return;
       if (mode !== "all" && mode !== "same_unit") return;
       setLobbyNotice("");
       matchUnitMode = mode;
@@ -962,6 +1061,7 @@
     }
 
     function flushPendingOutbox() {
+      if (isQuotaLocked()) return;
       if (!socket || socket.readyState !== WebSocket.OPEN || !pendingOutbox.length) return;
       while (pendingOutbox.length > 0) {
         var item = pendingOutbox.shift();
@@ -970,19 +1070,20 @@
     }
 
     function sendWs(payload, queueIfDisconnected) {
+      if (isQuotaLocked()) return false;
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(payload));
         return true;
       }
       if (queueIfDisconnected && !isChatEnded) {
         pendingOutbox.push(payload);
-        connectWebSocket();
+        connectWebSocket(true);
       }
       return false;
     }
 
     function sendTypingSignal(isTyping) {
-      if (isChatEnded || !isTyping) return;
+      if (isQuotaLocked() || isChatEnded || !isTyping) return;
       var now = Date.now();
       if (now - lastTypingSentAt < 900) return;
       lastTypingSentAt = now;
@@ -990,7 +1091,7 @@
     }
 
     function handleChatInputTyping() {
-      if (isChatEnded) return;
+      if (isQuotaLocked() || isChatEnded) return;
       var input = document.getElementById("chatInput");
       var val = (input && input.value ? input.value : "").trim();
       if (val.length > 0) sendTypingSignal(true);
@@ -1028,6 +1129,11 @@
       document.getElementById("boardSubmitBtn").textContent = t("boardSubmit");
       document.getElementById("boardFilterLabel").textContent = t("boardFilterLabel");
 
+      var quotaHeadingEl = document.getElementById("quotaLockHeading");
+      var quotaDescEl = document.getElementById("quotaLockDesc");
+      if (quotaHeadingEl) quotaHeadingEl.textContent = t("quotaLockHeading");
+      if (quotaDescEl) quotaDescEl.innerHTML = t("quotaLockDesc");
+
       if (socket && socket.readyState === WebSocket.OPEN) {
         setWsBadgeStatus("open");
       } else if (socket && socket.readyState === WebSocket.CONNECTING) {
@@ -1058,6 +1164,7 @@
       currentLang = lang;
       localStorage.setItem("enstar_chat_lang", lang);
       applyLanguageTexts();
+      if (isQuotaLocked()) return;
       if (currentScreen === "matching") {
         sendWs({
           type: "join_queue",
@@ -1144,6 +1251,7 @@
     }
 
     function selectUnit(unit) {
+      if (isQuotaLocked()) return;
       setLobbyNotice("");
       var existingIdx = selectedUnits.indexOf(unit);
 
@@ -1257,6 +1365,7 @@
     }
 
     function startMatching() {
+      if (isQuotaLocked()) return;
       setLobbyNotice("");
       if (matchUnitMode === "same_unit" && !selectedUnits.length) {
         setLobbyNotice(t("needUnitForSameMode"));
@@ -1269,7 +1378,7 @@
       syncMatchUnitModeUI();
 
       if (!socket || socket.readyState !== WebSocket.OPEN) {
-        connectWebSocket();
+        connectWebSocket(true);
         setLobbyNotice(t("noServerNotice"));
         return;
       }
@@ -1300,6 +1409,7 @@
     }
 
     function rematchNow() {
+      if (isQuotaLocked()) return;
       pendingOutbox = [];
       if (matchUnitMode === "same_unit" && !selectedUnits.length) {
         currentRoomId = null;
@@ -1346,7 +1456,7 @@
 
     function handleSendMessage(event) {
       event.preventDefault();
-      if (isChatEnded) return;
+      if (isQuotaLocked() || isChatEnded) return;
       var input = document.getElementById("chatInput");
       var text = (input.value || "").trim();
       if (!text) return;
@@ -1371,8 +1481,10 @@
     }
 
     async function loadBoardPosts() {
+      if (isQuotaLocked()) return;
       try {
         var res = await fetch(WORKER_BASE_URL + "/board", { cache: "no-store" });
+        if (handleQuotaResponseStatus(res.status)) return;
         if (!res.ok) throw new Error("HTTP " + res.status);
         var data = await res.json();
         if (data && data.ok && Array.isArray(data.posts)) {
@@ -1383,11 +1495,14 @@
           }
         }
       } catch (e) {
-        setBoardNotice(t("rtErrorNotice"));
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
       }
     }
 
     function refreshBoard() {
+      if (isQuotaLocked()) return;
       var icon = document.getElementById("boardRefreshIcon");
       if (icon) {
         icon.classList.add("fa-spin");
@@ -1574,7 +1689,7 @@
 
     async function handleCreateBoardPost(event) {
       event.preventDefault();
-      if (isSubmittingPost) return;
+      if (isQuotaLocked() || isSubmittingPost) return;
       setBoardNotice("");
 
       var contentInput = document.getElementById("boardContentInput");
@@ -1603,6 +1718,7 @@
             content: content
           })
         });
+        if (handleQuotaResponseStatus(res.status)) return;
         var data = await res.json();
         if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
           throw new Error("POST_FAILED");
@@ -1611,7 +1727,9 @@
         renderBoardPosts();
         contentInput.value = "";
       } catch (e) {
-        setBoardNotice(t("rtErrorNotice"));
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
       } finally {
         isSubmittingPost = false;
         if (submitBtn) submitBtn.disabled = false;
@@ -1620,6 +1738,7 @@
 
     async function handleAddBoardComment(event, postId) {
       event.preventDefault();
+      if (isQuotaLocked()) return;
       var input = document.getElementById("commentInput-" + postId);
       if (!input) return;
       var text = (input.value || "").trim();
@@ -1638,6 +1757,7 @@
             text: text
           })
         });
+        if (handleQuotaResponseStatus(res.status)) return;
         var data = await res.json();
         if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
           throw new Error("COMMENT_FAILED");
@@ -1651,11 +1771,14 @@
           nextInput.focus();
         }
       } catch (e) {
-        setBoardNotice(t("rtErrorNotice"));
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
       }
     }
 
     function requestDeletePost(postId, useAdmin) {
+      if (isQuotaLocked()) return;
       openConfirmDeleteModal({
         kind: "post",
         postId: postId,
@@ -1664,6 +1787,7 @@
     }
 
     function requestDeleteComment(postId, commentId) {
+      if (isQuotaLocked()) return;
       openConfirmDeleteModal({
         kind: "comment",
         postId: postId,
@@ -1672,6 +1796,7 @@
     }
 
     async function executeDeleteBoardPost(postId, useAdmin) {
+      if (isQuotaLocked()) return;
       try {
         var payload = {
           postId: postId,
@@ -1686,6 +1811,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
+        if (handleQuotaResponseStatus(res.status)) return;
         var data = await res.json();
         if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
           throw new Error("DELETE_FAILED");
@@ -1693,12 +1819,14 @@
         boardPosts = data.posts;
         renderBoardPosts();
       } catch (e) {
-        setBoardNotice(t("rtErrorNotice"));
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
       }
     }
 
     async function executeDeleteBoardComment(postId, commentId) {
-      if (!isAdminVerified || !savedAdminKey) return;
+      if (isQuotaLocked() || !isAdminVerified || !savedAdminKey) return;
       try {
         var res = await fetch(WORKER_BASE_URL + "/board/comment/delete", {
           method: "POST",
@@ -1709,6 +1837,7 @@
             adminKey: savedAdminKey
           })
         });
+        if (handleQuotaResponseStatus(res.status)) return;
         var data = await res.json();
         if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
           throw new Error("COMMENT_DELETE_FAILED");
@@ -1716,7 +1845,9 @@
         boardPosts = data.posts;
         renderBoardPosts();
       } catch (e) {
-        setBoardNotice(t("rtErrorNotice"));
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
       }
     }
 
@@ -1754,6 +1885,12 @@
         return;
       }
 
+      if (msg.type === "chat_send_failed") {
+        appendSystemMessage(t("sendFailedNotice"));
+        connectWebSocket(true);
+        return;
+      }
+
       if (msg.type === "typing") {
         showPartnerTyping(Boolean(msg.isTyping));
         return;
@@ -1772,6 +1909,7 @@
     }
 
     function connectWebSocket(forceImmediate) {
+      if (isQuotaLocked()) return;
       if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         return;
       }
@@ -1836,6 +1974,7 @@
           clearInterval(pingInterval);
           pingInterval = null;
         }
+        if (isQuotaLocked()) return;
         var waitMs = forceImmediate ? 200 : getReconnectDelayMs();
         reconnectTimer = setTimeout(function() {
           connectWebSocket(false);
@@ -1846,18 +1985,20 @@
     }
 
     document.addEventListener("visibilitychange", function() {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && !isQuotaLocked()) {
         connectWebSocket(true);
-        if (currentTopTab === "board") {
+        if (currentTopTab === "board" && !boardPosts.length) {
           loadBoardPosts();
         }
       }
     });
 
     window.addEventListener("online", function() {
-      connectWebSocket(true);
-      if (currentTopTab === "board") {
-        loadBoardPosts();
+      if (!isQuotaLocked()) {
+        connectWebSocket(true);
+        if (currentTopTab === "board" && !boardPosts.length) {
+          loadBoardPosts();
+        }
       }
     });
 
@@ -1881,12 +2022,16 @@
 
     document.getElementById("langSelect").value = currentLang;
     applyLanguageTexts();
-    if (savedAdminKey) {
-      verifyAndSetAdminKey(savedAdminKey, false);
+    if (!isQuotaLocked()) {
+      if (savedAdminKey) {
+        verifyAndSetAdminKey(savedAdminKey, false);
+      }
+      showScreen("lobby");
+      loadBoardPosts();
+      connectWebSocket(true);
+    } else {
+      applyQuotaLockUI();
     }
-    showScreen("lobby");
-    loadBoardPosts();
-    connectWebSocket(true);
   </script>
 </body>
 </html>
