@@ -2,19 +2,19 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content">
     <title>랜덤 앙스타 트친 찾기</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body {
+        html, body {
             background-color: #f3f9ff;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Noto Sans JP", sans-serif;
             touch-action: manipulation;
         }
         .soft-card {
-            box-shadow: 0 3px 14px 0 rgba(56, 189, 248, 0.1);
+            box-shadow: 0 3px 14px 0 rgba(56, 189, 148, 0.1);
         }
         @keyframes pulseRing {
             0%, 100% { transform: scale(1); opacity: 0.9; }
@@ -25,10 +25,10 @@
         }
     </style>
 </head>
-<body class="text-slate-700 min-h-screen flex flex-col">
+<body class="text-slate-700 min-h-dvh flex flex-col">
 
     <!-- Top Header -->
-    <header class="bg-white/95 border-b border-sky-100 sticky top-0 z-20">
+    <header id="mainHeader" class="bg-white/95 border-b border-sky-100 sticky top-0 z-20 shrink-0">
         <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
             <div class="flex items-center space-x-2 min-w-0">
                 <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
@@ -46,7 +46,7 @@
         </div>
     </header>
 
-    <main class="max-w-lg mx-auto w-full px-4 pt-4 pb-10 flex-1 flex flex-col space-y-3.5">
+    <main id="mainContainer" class="max-w-lg mx-auto w-full px-4 pt-4 pb-6 flex-1 flex flex-col min-h-0 space-y-3.5">
 
         <!-- Step 1: Unit Selection Lobby -->
         <section id="lobbyView" class="bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-4">
@@ -71,6 +71,19 @@
                 </span>
             </div>
 
+            <!-- Matching Language Scope Selector -->
+            <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span id="matchLangLabel" class="text-[11px] font-bold text-slate-500 shrink-0">매칭 언어</span>
+                <div class="inline-flex rounded-lg bg-white p-0.5 border border-sky-100 shrink-0">
+                    <button type="button" id="matchLangAllBtn" onclick="setMatchLangMode('all')" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white">
+                        전체 (ALL)
+                    </button>
+                    <button type="button" id="matchLangSameBtn" onclick="setMatchLangMode('same')" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700">
+                        같은 언어만
+                    </button>
+                </div>
+            </div>
+
             <!-- Units Grid -->
             <div id="unitGrid" class="grid grid-cols-2 gap-2"></div>
 
@@ -89,6 +102,7 @@
             </div>
             <div class="space-y-1.5">
                 <p id="matchingMyUnit" class="text-xs font-extrabold text-sky-700"></p>
+                <p id="matchingLangInfo" class="text-[11px] font-bold text-slate-500"></p>
                 <h2 id="matchingHeading" class="text-sm font-extrabold text-slate-800">매칭할 트친을 기다리는 중이에요...</h2>
                 <p id="matchingSubheading" class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.</p>
                 <p id="matchingCapacityNotice" class="hidden text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 mt-2"></p>
@@ -98,10 +112,10 @@
             </button>
         </section>
 
-        <!-- Step 3: 1:1 Random Chat Room View -->
-        <section id="chatView" class="hidden bg-white rounded-2xl border border-sky-100 soft-card flex-1 flex flex-col overflow-hidden min-h-[480px]">
+        <!-- Step 3: 1:1 Random Chat Room View (KakaoTalk-style Fixed Viewport) -->
+        <section id="chatView" class="hidden bg-white rounded-2xl border border-sky-100 soft-card flex-1 min-h-0 flex flex-col overflow-hidden">
             <!-- Chat Room Header -->
-            <div class="px-4 py-3 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between gap-2">
+            <div class="px-4 py-2.5 border-b border-sky-100 bg-sky-50/70 flex items-center justify-between gap-2 shrink-0">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <span id="partnerStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
@@ -115,10 +129,10 @@
             </div>
 
             <!-- Messages Scroll Area -->
-            <div id="chatMessages" class="flex-1 p-3.5 space-y-2.5 overflow-y-auto bg-[#f8fbff]"></div>
+            <div id="chatMessages" class="flex-1 min-h-0 p-3.5 space-y-2.5 overflow-y-auto overscroll-contain bg-[#f8fbff]"></div>
 
             <!-- Partner Typing Indicator -->
-            <div id="typingIndicatorBar" class="hidden px-4 py-1.5 bg-[#f8fbff] border-t border-sky-100/70 flex items-center gap-1.5">
+            <div id="typingIndicatorBar" class="hidden px-4 py-1.5 bg-[#f8fbff] border-t border-sky-100/70 flex items-center gap-1.5 shrink-0">
                 <span class="inline-flex items-center gap-0.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 0ms;"></span>
                     <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 150ms;"></span>
@@ -128,7 +142,7 @@
             </div>
 
             <!-- Ended Banner (Shown when partner leaves) -->
-            <div id="chatEndedBar" class="hidden px-4 py-3 bg-sky-50 border-t border-sky-100 flex items-center justify-between gap-2">
+            <div id="chatEndedBar" class="hidden px-4 py-3 bg-sky-50 border-t border-sky-100 flex items-center justify-between gap-2 shrink-0">
                 <span id="chatEndedText" class="text-xs font-bold text-slate-600">대화가 종료되었어요.</span>
                 <div class="flex items-center gap-1.5">
                     <button type="button" id="rematchBtn" onclick="rematchNow()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition">
@@ -141,8 +155,8 @@
             </div>
 
             <!-- Chat Input Form -->
-            <form id="chatInputForm" onsubmit="handleSendMessage(event)" class="p-2.5 border-t border-sky-100 bg-white flex items-center gap-2">
-                <input type="text" id="chatInput" maxlength="300" autocomplete="off" oninput="handleChatInputTyping()" placeholder="메시지를 입력하세요..." class="flex-1 border border-sky-100 rounded-xl px-3.5 py-2.5 text-[16px] sm:text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300">
+            <form id="chatInputForm" onsubmit="handleSendMessage(event)" class="p-2.5 border-t border-sky-100 bg-white flex items-center gap-2 shrink-0">
+                <input type="text" id="chatInput" maxlength="300" autocomplete="off" onfocus="scrollChatToBottomDelayed()" oninput="handleChatInputTyping()" placeholder="메시지를 입력하세요..." class="flex-1 min-w-0 border border-sky-100 rounded-xl px-3.5 py-2.5 text-[16px] sm:text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300">
                 <button type="submit" id="sendMsgBtn" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition shrink-0">
                     전송
                 </button>
@@ -188,6 +202,11 @@
                 lobbyHeading: "유닛을 선택해 주세요 (선택 사항 · 최대 2개)",
                 lobbySubheading: '선택하지 않고 바로 시작하면 <span class="font-bold text-sky-700">「앙스타 P」</span>로 입장해요.',
                 selectedUnitLabel: "대화방 닉네임",
+                matchLangLabel: "매칭 언어",
+                matchLangAll: "전체 (ALL)",
+                matchLangSame: "같은 언어만 (KR)",
+                matchingLangScopeAll: "매칭 범위: 전체 언어 (ALL)",
+                matchingLangScopeSame: "매칭 범위: 한국어 (KR)만",
                 defaultMyNick: "앙스타 P",
                 startMatch: "랜덤 트친 찾기",
                 noServerNotice: "현재 연결을 준비 중이에요. 잠시 후 다시 시도해 주세요.",
@@ -220,6 +239,11 @@
                 lobbyHeading: "ユニットを選択してください（任意・最大2つ）",
                 lobbySubheading: '選択せずにそのまま始めると <span class="font-bold text-sky-700">「あんスタ P」</span> で入室します。',
                 selectedUnitLabel: "トークルーム表示名",
+                matchLangLabel: "マッチング言語",
+                matchLangAll: "すべて (ALL)",
+                matchLangSame: "同じ言語のみ (JP)",
+                matchingLangScopeAll: "マッチング対象: すべての言語 (ALL)",
+                matchingLangScopeSame: "マッチング対象: 日本語 (JP) のみ",
                 defaultMyNick: "あんスタ P",
                 startMatch: "ランダムP友達探し",
                 noServerNotice: "接続を準備中です。しばらくしてからもう一度お試しください。",
@@ -252,6 +276,11 @@
                 lobbyHeading: "Select units (Optional · Max 2)",
                 lobbySubheading: 'Start without selecting to enter as <span class="font-bold text-sky-700">"Enstars P"</span>.',
                 selectedUnitLabel: "Room Nickname",
+                matchLangLabel: "Match Language",
+                matchLangAll: "ALL",
+                matchLangSame: "Same Only (EN)",
+                matchingLangScopeAll: "Matching Scope: All Languages (ALL)",
+                matchingLangScopeSame: "Matching Scope: English (EN) Only",
                 defaultMyNick: "Enstars P",
                 startMatch: "Find Random P",
                 noServerNotice: "Connection is being initialized. Please try again in a moment.",
@@ -279,6 +308,7 @@
         };
 
         var currentLang = "ko";
+        var matchLangMode = "all";
         var currentScreen = "lobby";
         var onlineUserCount = 0;
         var isRealtimeReady = false;
@@ -301,6 +331,7 @@
         var roomHandshakeTimer = null;
         var partnerTypingHideTimer = null;
         var partnerLeaveGraceTimer = null;
+        var chatScrollTimer = null;
         var lastTypingSentAt = 0;
 
         function t(key, arg) {
@@ -315,6 +346,52 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
+        }
+
+        function scrollChatToBottom() {
+            var box = document.getElementById("chatMessages");
+            if (!box) return;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function scrollChatToBottomDelayed() {
+            if (chatScrollTimer) {
+                clearTimeout(chatScrollTimer);
+            }
+            chatScrollTimer = setTimeout(function() {
+                scrollChatToBottom();
+            }, 180);
+        }
+
+        function syncChatViewportHeight() {
+            var bodyEl = document.body;
+            var mainEl = document.getElementById("mainContainer");
+            var headerEl = document.getElementById("mainHeader");
+            var chatViewEl = document.getElementById("chatView");
+
+            if (!bodyEl || !mainEl || !chatViewEl) return;
+
+            if (currentScreen === "chat") {
+                var vv = window.visualViewport;
+                var availableHeight = vv ? vv.height : window.innerHeight;
+                var headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
+                var roomHeight = Math.max(320, Math.round(availableHeight - headerHeight - 20));
+
+                bodyEl.classList.remove("min-h-dvh");
+                bodyEl.classList.add("h-dvh", "overflow-hidden");
+                mainEl.classList.remove("pt-4", "pb-6");
+                mainEl.classList.add("pt-2.5", "pb-2.5", "flex-1");
+                chatViewEl.style.height = roomHeight + "px";
+                chatViewEl.style.maxHeight = roomHeight + "px";
+                scrollChatToBottom();
+            } else {
+                bodyEl.classList.remove("h-dvh", "overflow-hidden");
+                bodyEl.classList.add("min-h-dvh");
+                mainEl.classList.remove("pt-2.5", "pb-2.5");
+                mainEl.classList.add("pt-4", "pb-6");
+                chatViewEl.style.height = "";
+                chatViewEl.style.maxHeight = "";
+            }
         }
 
         function formatSelectedLabel(units) {
@@ -335,6 +412,48 @@
             if (previewEl) {
                 previewEl.textContent = myNickname;
             }
+        }
+
+        function syncMatchLangModeUI() {
+            var allBtn = document.getElementById("matchLangAllBtn");
+            var sameBtn = document.getElementById("matchLangSameBtn");
+            if (!allBtn || !sameBtn) return;
+
+            allBtn.textContent = t("matchLangAll");
+            sameBtn.textContent = t("matchLangSame");
+
+            if (matchLangMode === "all") {
+                allBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white";
+                sameBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700";
+            } else {
+                allBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700";
+                sameBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white";
+            }
+
+            var matchingLangInfo = document.getElementById("matchingLangInfo");
+            if (matchingLangInfo) {
+                matchingLangInfo.textContent = matchLangMode === "all"
+                    ? t("matchingLangScopeAll")
+                    : t("matchingLangScopeSame");
+            }
+        }
+
+        function setMatchLangMode(mode) {
+            if (mode !== "all" && mode !== "same") return;
+            matchLangMode = mode;
+            localStorage.setItem("enstar_match_lang_mode", mode);
+            syncMatchLangModeUI();
+        }
+
+        function isLanguageCompatible(myLang, myMode, peerLang, peerMode) {
+            var normMyLang = myLang || "ko";
+            var normMyMode = myMode || "all";
+            var normPeerLang = peerLang || "ko";
+            var normPeerMode = peerMode || "all";
+
+            var iAcceptPeer = (normMyMode === "all") || (normMyLang === normPeerLang);
+            var peerAcceptsMe = (normPeerMode === "all") || (normPeerLang === normMyLang);
+            return iAcceptPeer && peerAcceptsMe;
         }
 
         function setMatchingCapacityNotice(msg) {
@@ -402,6 +521,7 @@
             if (isTyping && !isChatEnded) {
                 textEl.textContent = t("typingText");
                 bar.classList.remove("hidden");
+                scrollChatToBottom();
                 partnerTypingHideTimer = setTimeout(function() {
                     bar.classList.add("hidden");
                 }, 1800);
@@ -442,6 +562,7 @@
             document.getElementById("lobbyHeading").textContent = t("lobbyHeading");
             document.getElementById("lobbySubheading").innerHTML = t("lobbySubheading");
             document.getElementById("selectedUnitLabel").textContent = t("selectedUnitLabel");
+            document.getElementById("matchLangLabel").textContent = t("matchLangLabel");
             document.getElementById("startMatchLabel").textContent = t("startMatch");
             document.getElementById("matchingHeading").textContent = t("matchingHeading");
             document.getElementById("matchingSubheading").textContent = t("matchingSubheading");
@@ -460,6 +581,7 @@
             }
 
             syncSelectionStateUI();
+            syncMatchLangModeUI();
 
             document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
             document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
@@ -538,6 +660,7 @@
             document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
             document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
             document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
+            syncChatViewportHeight();
         }
 
         function clearPresenceTimers() {
@@ -648,6 +771,7 @@
             setMatchingCapacityNotice("");
             myNickname = formatChatNickname(selectedUnits);
             document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
+            syncMatchLangModeUI();
             switchScreen("matching");
             stopOnlinePresence();
             joinRealtimeQueue();
@@ -681,10 +805,15 @@
 
                 Object.keys(state).forEach(function(key) {
                     if (key !== myClientId && state[key] && state[key][0]) {
-                        peers.push({
-                            id: key,
-                            nickname: state[key][0].nickname || t("defaultPartner")
-                        });
+                        var peerMeta = state[key][0];
+                        if (isLanguageCompatible(currentLang, matchLangMode, peerMeta.lang, peerMeta.matchLangMode)) {
+                            peers.push({
+                                id: key,
+                                nickname: peerMeta.nickname || t("defaultPartner"),
+                                lang: peerMeta.lang || "ko",
+                                matchLangMode: peerMeta.matchLangMode || "all"
+                            });
+                        }
                     }
                 });
 
@@ -703,8 +832,12 @@
                                 roomId: newRoomId,
                                 aId: myClientId,
                                 aNick: myNickname,
+                                aLang: currentLang,
+                                aMatchLangMode: matchLangMode,
                                 bId: target.id,
-                                bNick: target.nickname
+                                bNick: target.nickname,
+                                bLang: target.lang,
+                                bMatchLangMode: target.matchLangMode
                             }
                         });
                         enterChatRoom(newRoomId, target.nickname);
@@ -719,7 +852,7 @@
                 .on("broadcast", { event: "match_found" }, function(msg) {
                     if (matched) return;
                     var p = msg.payload || {};
-                    if (p.bId === myClientId) {
+                    if (p.bId === myClientId && isLanguageCompatible(currentLang, matchLangMode, p.aLang, p.aMatchLangMode)) {
                         matched = true;
                         clearMatchingTimers();
                         setMatchingCapacityNotice("");
@@ -728,7 +861,12 @@
                 })
                 .subscribe(function(status) {
                     if (status === "SUBSCRIBED") {
-                        lobbyChannel.track({ nickname: myNickname, joinedAt: Date.now() }).then(function() {
+                        lobbyChannel.track({
+                            nickname: myNickname,
+                            lang: currentLang,
+                            matchLangMode: matchLangMode,
+                            joinedAt: Date.now()
+                        }).then(function() {
                             tryMatchPeers();
                         });
                     } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -921,7 +1059,7 @@
                 escapeHtml(text) +
                 '</span>';
             box.appendChild(div);
-            box.scrollTop = box.scrollHeight;
+            scrollChatToBottom();
         }
 
         function appendChatMessage(senderNick, text, isMine) {
@@ -941,7 +1079,7 @@
                 '</div>';
 
             box.appendChild(wrapper);
-            box.scrollTop = box.scrollHeight;
+            scrollChatToBottom();
         }
 
         function endChatSession(reasonText) {
@@ -953,6 +1091,7 @@
             document.getElementById("chatEndedBar").classList.remove("hidden");
             document.getElementById("chatInput").disabled = true;
             document.getElementById("sendMsgBtn").disabled = true;
+            scrollChatToBottom();
         }
 
         function leaveChatRoom(notifyPeer) {
@@ -1024,6 +1163,21 @@
             }
         });
 
+        window.addEventListener("resize", function() {
+            syncChatViewportHeight();
+        });
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener("resize", function() {
+                syncChatViewportHeight();
+            });
+            window.visualViewport.addEventListener("scroll", function() {
+                if (currentScreen === "chat") {
+                    scrollChatToBottom();
+                }
+            });
+        }
+
         document.addEventListener("visibilitychange", function() {
             if (document.visibilityState === "visible" && supabaseClient) {
                 if (currentScreen === "lobby") {
@@ -1049,9 +1203,14 @@
                 currentLang = savedLang;
                 document.getElementById("langSelect").value = savedLang;
             }
+            var savedMatchLangMode = localStorage.getItem("enstar_match_lang_mode");
+            if (savedMatchLangMode === "all" || savedMatchLangMode === "same") {
+                matchLangMode = savedMatchLangMode;
+            }
             renderUnitButtons();
             initSupabaseConfig();
             applyLanguageTexts();
+            syncChatViewportHeight();
         });
     </script>
 </body>
