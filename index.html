@@ -14,7 +14,7 @@
             touch-action: manipulation;
         }
         .soft-card {
-            box-shadow: 0 3px 14px 0 rgba(56, 189, 148, 0.1);
+            box-shadow: 0 3px 14px 0 rgba(56, 189, 248, 0.1);
         }
         @keyframes pulseRing {
             0%, 100% { transform: scale(1); opacity: 0.9; }
@@ -171,6 +171,8 @@
             anonKey: "sb_publishable_ZkYWFTbyCVsXA9Dtmc6lcw_fCkFQmbr"
         };
 
+        var OTHER_OPTION_KEY = "__OTHER__";
+
         var LOGO_UNITS = [
             "fine",
             "Trickstar",
@@ -188,10 +190,14 @@
             "Switch",
             "MaM",
             "Special for Princess!",
-            "Jin & Akiomi"
+            "Jin & Akiomi",
+            OTHER_OPTION_KEY
         ];
 
         var MAX_SELECTED_UNITS = 2;
+        var ROOM_HANDSHAKE_TIMEOUT_MS = 7500;
+        var PARTNER_LEAVE_GRACE_MS = 4500;
+        var QUEUE_RETRY_DELAY_MS = 4000;
 
         var I18N = {
             ko: {
@@ -202,6 +208,7 @@
                 lobbyHeading: "유닛을 선택해 주세요 (선택 사항 · 최대 2개)",
                 lobbySubheading: '선택하지 않고 바로 시작하면 <span class="font-bold text-sky-700">「앙스타 P」</span>로 입장해요.',
                 selectedUnitLabel: "대화방 닉네임",
+                otherUnitLabel: "그 외",
                 matchLangLabel: "매칭 언어",
                 matchLangAll: "전체 (ALL)",
                 matchLangSame: "같은 언어만 (KR)",
@@ -239,6 +246,7 @@
                 lobbyHeading: "ユニットを選択してください（任意・最大2つ）",
                 lobbySubheading: '選択せずにそのまま始めると <span class="font-bold text-sky-700">「あんスタ P」</span> で入室します。',
                 selectedUnitLabel: "トークルーム表示名",
+                otherUnitLabel: "その他",
                 matchLangLabel: "マッチング言語",
                 matchLangAll: "すべて (ALL)",
                 matchLangSame: "同じ言語のみ (JP)",
@@ -276,6 +284,7 @@
                 lobbyHeading: "Select units (Optional · Max 2)",
                 lobbySubheading: 'Start without selecting to enter as <span class="font-bold text-sky-700">"Enstars P"</span>.',
                 selectedUnitLabel: "Room Nickname",
+                otherUnitLabel: "Other",
                 matchLangLabel: "Match Language",
                 matchLangAll: "ALL",
                 matchLangSame: "Same Only (EN)",
@@ -348,6 +357,13 @@
                 .replace(/"/g, '&quot;');
         }
 
+        function getUnitDisplayLabel(unitKey) {
+            if (unitKey === OTHER_OPTION_KEY) {
+                return t("otherUnitLabel");
+            }
+            return unitKey;
+        }
+
         function scrollChatToBottom() {
             var box = document.getElementById("chatMessages");
             if (!box) return;
@@ -396,7 +412,7 @@
 
         function formatSelectedLabel(units) {
             if (!units || units.length === 0) return "";
-            return units.join(" · ");
+            return units.map(getUnitDisplayLabel).join(" · ");
         }
 
         function formatChatNickname(unitsOrLabel) {
@@ -580,6 +596,7 @@
                 capEl.textContent = t("capacityQueueNotice");
             }
 
+            renderUnitButtons();
             syncSelectionStateUI();
             syncMatchLangModeUI();
 
@@ -621,6 +638,7 @@
                 var idx = selectedUnits.indexOf(unit);
                 var isSelected = idx !== -1;
                 var badgeText = isSelected ? (idx + 1) : "";
+                var displayLabel = getUnitDisplayLabel(unit);
 
                 html +=
                     '<button type="button" onclick="selectUnit(\'' + unit.replace(/'/g, "\\'") + '\')" class="px-3.5 py-2.5 rounded-xl border text-left transition flex items-center justify-between ' +
@@ -628,7 +646,7 @@
                         ? 'bg-sky-500 text-white border-sky-500 shadow-2xs'
                         : 'bg-sky-50/40 hover:bg-sky-50 text-slate-700 border-sky-100') +
                     '">' +
-                        '<span class="text-xs font-extrabold truncate">' + escapeHtml(unit) + '</span>' +
+                        '<span class="text-xs font-extrabold truncate">' + escapeHtml(displayLabel) + '</span>' +
                         (isSelected
                             ? '<span class="ml-1.5 inline-flex items-center gap-1 shrink-0 text-[10px] font-extrabold bg-white/20 px-1.5 py-0.5 rounded-md">' + badgeText + ' <i class="fa-solid fa-check text-[9px]"></i></span>'
                             : '') +
@@ -755,7 +773,7 @@
                                 if (currentScreen === "lobby") {
                                     startOnlinePresence();
                                 }
-                            }, 2500);
+                            }, 3000);
                         }
                     }
                 });
@@ -792,7 +810,7 @@
                 if (!matched && currentScreen === "matching") {
                     setMatchingCapacityNotice(t("capacityQueueNotice"));
                 }
-            }, 3500);
+            }, 5000);
 
             lobbyChannel = supabaseClient.channel("enstar-random-lobby", {
                 config: { presence: { key: myClientId } }
@@ -878,7 +896,7 @@
                                 if (currentScreen === "matching") {
                                     joinRealtimeQueue();
                                 }
-                            }, 2500);
+                            }, QUEUE_RETRY_DELAY_MS);
                         } else {
                             switchScreen("lobby");
                             startOnlinePresence();
@@ -903,7 +921,7 @@
                 if (currentScreen === "matching") {
                     joinRealtimeQueue();
                 }
-            }, 2500);
+            }, QUEUE_RETRY_DELAY_MS);
         }
 
         function enterChatRoom(roomId, otherNick) {
@@ -939,7 +957,7 @@
 
             roomHandshakeTimer = setTimeout(function() {
                 abortUnconnectedRoom();
-            }, 4500);
+            }, ROOM_HANDSHAKE_TIMEOUT_MS);
 
             if (supabaseClient) {
                 roomChannel = supabaseClient.channel(roomId, {
@@ -973,7 +991,7 @@
                                     updatePartnerStatusIndicator(false);
                                     endChatSession(t("partnerLeft"));
                                 }
-                            }, 2500);
+                            }, PARTNER_LEAVE_GRACE_MS);
                         }
                     })
                     .on("broadcast", { event: "room_ready" }, function(msg) {
