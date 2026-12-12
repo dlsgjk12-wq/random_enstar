@@ -396,12 +396,8 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
 var WORKER_BASE_URL = "https://chat-server.dlsgjk12.workers.dev";
 var WORKER_WS_URL = "wss://chat-server.dlsgjk12.workers.dev/ws";
 var OTHER = "OTHER";
-/* 평소에는 false 로 두세요. 한도가 다 차면 알아서 안내 화면으로 바뀌고, 30분마다 다시 확인해서 자동으로 열려요.
-   true  = (수동) 안내 문구만 보이고 서버에는 아무 요청도 보내지 않아요 */
-var NOTICE_ONLY = false;
 var LOCK_KEY = "enstar_daily_quota_locked";
-var LOCK_MS = 30 * 60 * 1000;     // 한도 초과로 판단되면 30분간 안내 화면 → 자동 재확인
-var FAIL_PROBE = 3;                // 연결이 연속 이 횟수 실패하면 한도 초과인지 확인
+var LOCK_MS = 10 * 60 * 1000;
 var MAX_ATTEMPTS = 8;          // 연속 실패 시 자동 재연결 중단 횟수
 var BOARD_STALE_MS = 60000;    // 게시판 재요청 최소 간격
 var R = [
@@ -685,7 +681,7 @@ var S = {
   online:0, room:null, partner:"", ended:false,
   fU:null, fM:null, fL:null, postLang:null, cpOn:false, showCp:false, admin:false, adminKey:"", pendingCp:false, posts:[], expanded:{}, pendingDel:null, boardDirty:false, submitting:false,
   sock:null, pingTimer:null, reconnectTimer:null, attempt:0, lastPong:Date.now(), outbox:[], lastTyping:0,
-  typingHide:null, unlockTimer:null, gaveUp:false, failStreak:0, probing:false, postsAt:0, loadingBoard:false
+  typingHide:null, unlockTimer:null, gaveUp:false, postsAt:0, loadingBoard:false
 };
 var clientId = store.get("enstar_client_id");
 if (!clientId) { clientId = "user-" + Math.random().toString(36).slice(2,10); store.set("enstar_client_id", clientId); }
@@ -734,7 +730,6 @@ function toast(msg){
 
 /* ---------- quota lock (auto-expires) ---------- */
 function isLocked(){
-  if (NOTICE_ONLY) return true;
   var until = Number(store.get(LOCK_KEY) || 0);
   if (until && Date.now() > until) { store.del(LOCK_KEY); return false; }
   return until > 0;
@@ -744,15 +739,11 @@ function scheduleUnlock(){
   var until = Number(store.get(LOCK_KEY) || 0);
   if (!until) return;
   S.unlockTimer = setTimeout(function(){
-    if (!isLocked()) { S.failStreak = 0; render(); if (S.tab === "board") loadBoard(); connect(true); }
+    if (!isLocked()) { render(); if (S.tab === "board") loadBoard(); connect(true); }
   }, Math.max(1000, until - Date.now() + 500));
 }
 function lockQuota(){
-  var now = Date.now(), until = now + LOCK_MS;
-  var reset = new Date(now); reset.setUTCHours(24, 0, 0, 0);          // 다음 한도 초기화 시각 (00:00 UTC = 한국 09:00)
-  var resetAt = reset.getTime() + 20000;
-  if (resetAt > now && resetAt < until) until = resetAt;               // 초기화가 30분 안이면 그 시각에 맞춰 다시 열기
-  store.set(LOCK_KEY, String(until));
+  store.set(LOCK_KEY, String(Date.now() + LOCK_MS));
   scheduleUnlock();
   clearTimeout(S.reconnectTimer); S.reconnectTimer = null;
   clearInterval(S.pingTimer); S.pingTimer = null;
@@ -769,7 +760,6 @@ function render(){
   $("tabbar").classList.toggle("hidden", locked || (S.tab === "random" && S.screen === "chat"));
   document.querySelectorAll("#tabbar button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-v") === S.tab); });
   $("topbar").classList.toggle("hidden", false);
-  document.querySelector(".conn").classList.toggle("hidden", NOTICE_ONLY);
 }
 function setScreen(s){ S.screen = s; render(); if (s === "chat") scrollMsgs(); }
 function setTab(tab){
@@ -925,10 +915,8 @@ function connect(manual){
   try { ws = new WebSocket(url); } catch(_) { scheduleReconnect(); return; }
   S.sock = ws;
 
-  var opened = false;
   ws.addEventListener("open", function(){
     if (S.sock !== ws) return;
-    opened = true; S.failStreak = 0;
     S.attempt = 0; S.lastPong = Date.now();
     setConn("open"); setNotice("");
     flushOutbox();
@@ -950,24 +938,9 @@ function connect(manual){
     setConn("off");
     clearInterval(S.pingTimer); S.pingTimer = null;
     if (isLocked()) return;
-    if (!opened) { S.failStreak++; if (S.failStreak >= FAIL_PROBE) { probeLimit(); return; } }
     scheduleReconnect();
   });
   ws.addEventListener("error", function(){});
-}
-/* 연결이 계속 안 될 때 "일일 한도 초과"인지 확인한다.
-   한도가 차면 Cloudflare가 429(또는 CORS 헤더 없는 오류 페이지)로 응답하므로 둘 다 한도 초과로 본다. */
-async function probeLimit(){
-  if (S.probing || isLocked()) return;
-  S.probing = true;
-  try {
-    var res = await fetch(WORKER_BASE_URL + "/health", { cache:"no-store" });
-    if (res.status === 429) { S.failStreak = 0; lockQuota(); return; }
-    S.failStreak = 0; scheduleReconnect();
-  } catch(_) {
-    if (navigator.onLine === false) { scheduleReconnect(); }
-    else { S.failStreak = 0; lockQuota(); }
-  } finally { S.probing = false; }
 }
 function scheduleReconnect(){
   if (document.hidden) return;                       // 백그라운드에선 재연결하지 않음 (돌아오면 연결)
