@@ -228,16 +228,6 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
   </header>
 
   <main>
-    <!-- 한도 잠금 -->
-    <section class="view" id="view-quota">
-      <div class="center">
-        <div class="bigicon warn"><svg class="i"><use href="#i-ban"/></svg></div>
-        <h2 data-i18n="quotaTitle"></h2>
-        <p class="sub" data-i18n="quotaDesc"></p>
-        <p class="sub" id="quotaReset" style="font-weight:800;color:var(--brand-dark)"></p>
-      </div>
-    </section>
-
     <!-- 로비 -->
     <section class="view scroll" id="view-lobby">
       <p class="sub hidden" id="transNote" style="text-align:center;margin:0"></p>
@@ -270,7 +260,6 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
         </div>
       </div>
 
-      <p class="sub" id="limitNote" style="text-align:center;margin:0"></p>
       <p class="notice hidden" id="lobbyNotice"></p>
       <div class="cta">
         <button type="button" class="btn primary" style="width:100%" data-act="start">
@@ -396,8 +385,8 @@ textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radiu
 var WORKER_BASE_URL = "https://chat-server.dlsgjk12.workers.dev";
 var WORKER_WS_URL = "wss://chat-server.dlsgjk12.workers.dev/ws";
 var OTHER = "OTHER";
-var LOCK_KEY = "enstar_daily_quota_locked";
-var LOCK_MS = 10 * 60 * 1000;
+/* 평소에는 false 로 두세요. 한도가 다 차면 알아서 안내 화면으로 바뀌고, 30분마다 다시 확인해서 자동으로 열려요.
+   true  = (수동) 안내 문구만 보이고 서버에는 아무 요청도 보내지 않아요 */
 var MAX_ATTEMPTS = 8;          // 연속 실패 시 자동 재연결 중단 횟수
 var BOARD_STALE_MS = 60000;    // 게시판 재요청 최소 간격
 var R = [
@@ -441,7 +430,6 @@ var I18N = {
     noServer:"서버에 연결하는 중이에요. 잠시 후 다시 시도해 주세요.",
     rtError:"서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.",
     sendFailed:"상대방과 연결이 불안정해 메시지가 전달되지 않았어요.",
-    quotaTitle:"오늘 이용 한도에 도달했어요!", quotaDesc:"일일 무료 요청 한도가 차서 잠시 접속을 막아 두었어요. 잠시 뒤 자동으로 다시 열려요.",
     matchingTitle:"매칭할 트친을 기다리는 중이에요…", matchingSub:"다른 접속자가 매칭을 시작하면 바로 연결돼요.",
     scopeLangAll:"언어: 전체", scopeLangSame:function(c){return "언어: "+c+"만";}, scopeUnitAll:"유닛: 전체", scopeUnitSame:"유닛: 겹칠 때만",
     cancelMatch:"매칭 취소", partnerDefault:"상대방 P", myNickPrefix:"내 닉네임: ", leave:"나가기",
@@ -451,9 +439,9 @@ var I18N = {
     rematch:"새 트친 찾기", changeUnit:"유닛 변경", placeholder:"메시지를 입력하세요", me:" (나)",
     boardTitle:"튕긴 트친 찾기", boardSub:"채팅 중 튕겼거나 끊긴 상대를 찾고 댓글로 다시 이어져 보세요. 글은 7일 뒤 자동 삭제돼요.",
     refresh:"새로고침", authorLabel:"작성자 표시", myUnits:"내 최애", pickPh:"아직 고르지 않았어요", unitsLabel:"유닛에서 고르기", openHint:"누르면 멤버가 펼쳐져요", unitAllChip:function(u){return u+" 전체";}, memberHint:"멤버를 눌러 선택", maxNote:function(a){return a;},
-    cpRule:"이 게시판은 튕긴 상대를 찾는 용도예요. CP·커플링 이야기는 아래 태그를 꼭 켜 주세요. 태그 없이 올리면 관리자가 지울 수 있어요.", cpToggleT:"CP / 커플링 관련 글이에요", cpToggleD:"켜면 기본으로 숨겨지고, 보기를 허용한 사람에게만 보여요.", cpBadge:"CP", postLangLabel:"글 언어", transNote:"", limitNote:function(x){return "무료 서버로 운영돼서 하루 이용 한도가 있어요. 한도에 닿으면 접속이 잠시 막히고, 매일 "+x+"에 다시 열려요.";}, quotaReset:function(x){return "매일 "+x+"에 다시 열려요.";},
+    cpRule:"이 게시판은 튕긴 상대를 찾는 용도예요. CP 이야기는 아래 태그를 꼭 켜 주세요. 태그 없이 올리면 관리자가 지울 수 있어요.", cpToggleT:"CP 관련 글이에요", cpToggleD:"켜면 기본으로 숨겨지고, 보기를 허용한 사람에게만 보여요.", cpBadge:"CP", postLangLabel:"글 언어", transNote:"", peerAway:"상대방 연결이 잠시 끊겼어요. 돌아올 때까지 기다리는 중이에요…", peerBack:"상대방이 다시 돌아왔어요.",
     cpHidden:function(n){return "CP 글 "+n+"개가 숨겨져 있어요";}, cpShowing:function(n){return "CP 글 "+n+"개를 보는 중이에요";}, cpShowBtn:"CP 글 보기", cpHideBtn:"다시 숨기기",
-    cpWarnT:"CP 글을 볼까요?", cpWarnB:"CP·커플링 글에는 취향이 갈리는 내용이 있어요. 보기를 켠 뒤에도 싸움을 부르는 댓글은 지워질 수 있어요. (언제든 다시 숨길 수 있어요)", cpWarnYes:"확인하고 보기",
+    cpWarnT:"CP 글을 볼까요?", cpWarnB:"CP 글에는 취향이 갈리는 내용이 있어요. 보기를 켠 뒤에도 싸움을 부르는 댓글은 지워질 수 있어요. (언제든 다시 숨길 수 있어요)", cpWarnYes:"확인하고 보기",
     admKeyPh:"관리자 키", admLoginBtn:"관리자 모드", admOnText:"관리자 모드 · 모든 글/댓글을 삭제할 수 있어요", admOut:"끄기", admBad:"키가 맞지 않아요.", admLocked:"시도가 너무 많아요. 10분 뒤에 다시 해 주세요.", admDelConfirm:"관리자 권한으로 삭제할까요?", admOk:"관리자 모드가 켜졌어요.",
     boardCount:function(n){return n+"개 글";}, boardPh:"튕기기 직전 나눈 얘기나 찾고 싶은 상대 특징을 적어 주세요.", boardSubmit:"글 올리기",
     all:"전체", pinned:"내 글", boardEmpty:"아직 올라온 글이 없어요. 첫 글을 남겨 보세요!",
@@ -475,7 +463,6 @@ var I18N = {
     noServer:"サーバーに接続中です。しばらくしてからもう一度お試しください。",
     rtError:"接続が不安定です。しばらくしてからもう一度お試しください。",
     sendFailed:"相手との接続が不安定でメッセージが届きませんでした。",
-    quotaTitle:"本日の利用上限に達しました！", quotaDesc:"1日の無料リクエスト上限に達したため、一時的にアクセスを停止しています。しばらくすると自動で再開します。",
     matchingTitle:"マッチング相手を待っています…", matchingSub:"他のユーザーがマッチングを開始するとすぐ接続されます。",
     scopeLangAll:"言語: すべて", scopeLangSame:function(c){return "言語: "+c+"のみ";}, scopeUnitAll:"ユニット: すべて", scopeUnitSame:"ユニット: 一致時のみ",
     cancelMatch:"キャンセル", partnerDefault:"相手 P", myNickPrefix:"自分の表示名: ", leave:"退室",
@@ -485,9 +472,9 @@ var I18N = {
     rematch:"新しい相手を探す", changeUnit:"ユニット変更", placeholder:"メッセージを入力", me:" (自分)",
     boardTitle:"再接続P探し", boardSub:"通信切れや退出で離れた相手を探して、コメントでつなぎ直しましょう。投稿は7日後に自動削除されます。",
     refresh:"更新", authorLabel:"表示名", myUnits:"推し", pickPh:"まだ選んでいません", unitsLabel:"ユニットから選ぶ", openHint:"タップでメンバー表示", unitAllChip:function(u){return u+" 全体";}, memberHint:"メンバーをタップして選択", maxNote:function(a){return a;},
-    cpRule:"この掲示板は切れた相手を探すためのものです。CP・カップリングの話は下のタグを必ずオンにしてください。タグなしの投稿は管理者が削除する場合があります。", cpToggleT:"CP / カップリング関連の投稿です", cpToggleD:"オンにすると既定で非表示になり、表示を許可した人にだけ見えます。", cpBadge:"CP", postLangLabel:"投稿の言語", transNote:"翻訳ツールを使っているため、不自然な表現があるかもしれません。", limitNote:function(x){return "無料サーバーで運営しているため、1日の利用上限があります。上限に達すると一時的に接続できなくなり、毎日 "+x+" に再開します。";}, quotaReset:function(x){return "毎日 "+x+" に再開します。";},
+    cpRule:"この掲示板は切れた相手を探すためのものです。CPの話は下のタグを必ずオンにしてください。タグなしの投稿は管理者が削除する場合があります。", cpToggleT:"CP関連の投稿です", cpToggleD:"オンにすると既定で非表示になり、表示を許可した人にだけ見えます。", cpBadge:"CP", postLangLabel:"投稿の言語", transNote:"翻訳ツールを使っているため、不自然な表現があるかもしれません。", peerAway:"相手の接続が一時的に切れました。戻るまで待っています…", peerBack:"相手が戻ってきました。",
     cpHidden:function(n){return "CP投稿が"+n+"件非表示です";}, cpShowing:function(n){return "CP投稿"+n+"件を表示中";}, cpShowBtn:"CP投稿を見る", cpHideBtn:"再び隠す",
-    cpWarnT:"CP投稿を表示しますか？", cpWarnB:"CP・カップリング投稿には好みが分かれる内容があります。表示後も争いを招くコメントは削除されることがあります。（いつでも非表示に戻せます）", cpWarnYes:"確認して表示",
+    cpWarnT:"CP投稿を表示しますか？", cpWarnB:"CP投稿には好みが分かれる内容があります。表示後も争いを招くコメントは削除されることがあります。（いつでも非表示に戻せます）", cpWarnYes:"確認して表示",
     admKeyPh:"管理者キー", admLoginBtn:"管理者モード", admOnText:"管理者モード · すべての投稿/コメントを削除できます", admOut:"オフ", admBad:"キーが正しくありません。", admLocked:"試行回数が多すぎます。10分後にもう一度お試しください。", admDelConfirm:"管理者権限で削除しますか？", admOk:"管理者モードをオンにしました。",
     boardCount:function(n){return n+"件";}, boardPh:"切れる直前の話題や探している相手の特徴を書いてください。", boardSubmit:"投稿する",
     all:"すべて", pinned:"自分の投稿", boardEmpty:"まだ投稿がありません。最初の投稿を書いてみましょう！",
@@ -509,7 +496,6 @@ var I18N = {
     noServer:"Connecting to server. Please try again in a moment.",
     rtError:"Connection lost. Please try again in a moment.",
     sendFailed:"Message could not be delivered because your partner's connection is unstable.",
-    quotaTitle:"Daily usage limit reached!", quotaDesc:"Access is paused because the daily free request limit was reached. It will reopen automatically soon.",
     matchingTitle:"Waiting for a P to match…", matchingSub:"You'll connect as soon as another user starts matching.",
     scopeLangAll:"Language: all", scopeLangSame:function(c){return "Language: "+c+" only";}, scopeUnitAll:"Units: all", scopeUnitSame:"Units: shared only",
     cancelMatch:"Cancel", partnerDefault:"Partner P", myNickPrefix:"My name: ", leave:"Leave",
@@ -519,9 +505,9 @@ var I18N = {
     rematch:"Find New P", changeUnit:"Change Unit", placeholder:"Type a message", me:" (You)",
     boardTitle:"Reconnect P Finder", boardSub:"Find a P you got disconnected from and reply in comments to reconnect. Posts are deleted after 7 days.",
     refresh:"Refresh", authorLabel:"Display name", myUnits:"My favorites", pickPh:"Nothing picked yet", unitsLabel:"Pick from units", openHint:"Tap to show members", unitAllChip:function(u){return "All of "+u;}, memberHint:"Tap members to select", maxNote:function(a){return a;},
-    cpRule:"This board is for finding someone you got disconnected from. Please turn on the tag below for CP / shipping talk. Posts without the tag may be removed by the admin.", cpToggleT:"This post is about CP / shipping", cpToggleD:"Hidden by default; only shown to people who choose to view it.", cpBadge:"CP", postLangLabel:"Post language", transNote:"Translated with a translation tool, so some wording may sound awkward.", limitNote:function(x){return "This runs on a free server with a daily usage limit. If it's reached, access pauses and reopens every day at "+x+".";}, quotaReset:function(x){return "Reopens every day at "+x+".";},
+    cpRule:"This board is for finding someone you got disconnected from. Please turn on the tag below for CP talk. Posts without the tag may be removed by the admin.", cpToggleT:"This post is about CP", cpToggleD:"Hidden by default; only shown to people who choose to view it.", cpBadge:"CP", postLangLabel:"Post language", transNote:"Translated with a translation tool, so some wording may sound awkward.", peerAway:"Your partner's connection dropped. Waiting for them to come back…", peerBack:"Your partner is back.",
     cpHidden:function(n){return n+" CP post(s) hidden";}, cpShowing:function(n){return "Showing "+n+" CP post(s)";}, cpShowBtn:"Show CP posts", cpHideBtn:"Hide again",
-    cpWarnT:"Show CP posts?", cpWarnB:"CP / shipping posts can contain content people disagree on. Comments that start fights may still be removed. (You can hide them again anytime.)", cpWarnYes:"Confirm and show",
+    cpWarnT:"Show CP posts?", cpWarnB:"CP posts can contain content people disagree on. Comments that start fights may still be removed. (You can hide them again anytime.)", cpWarnYes:"Confirm and show",
     admKeyPh:"Admin key", admLoginBtn:"Admin mode", admOnText:"Admin mode · you can delete any post/comment", admOut:"Turn off", admBad:"Wrong key.", admLocked:"Too many attempts. Try again in 10 minutes.", admDelConfirm:"Delete as admin?", admOk:"Admin mode is on.",
     boardCount:function(n){return n+" posts";}, boardPh:"Share what you were talking about before disconnecting.", boardSubmit:"Post",
     all:"All", pinned:"My post", boardEmpty:"No posts yet. Be the first to leave a note!",
@@ -543,7 +529,6 @@ var I18N = {
     noServer:"正在连接服务器，请稍后再试。",
     rtError:"服务器连接不稳定，请稍后再试。",
     sendFailed:"对方连接不稳定，消息未能送达。",
-    quotaTitle:"今日使用次数已达上限！", quotaDesc:"由于每日免费请求次数已满，暂时停止访问。稍后将自动重新开放。",
     matchingTitle:"正在等待匹配的 P 友…", matchingSub:"其他用户开始匹配后会立即连接。",
     scopeLangAll:"语言：全部", scopeLangSame:function(c){return "语言：仅"+c;}, scopeUnitAll:"团体：全部", scopeUnitSame:"团体：仅重合时",
     cancelMatch:"取消匹配", partnerDefault:"对方 P", myNickPrefix:"我的昵称：", leave:"离开",
@@ -553,9 +538,9 @@ var I18N = {
     rematch:"找新 P 友", changeUnit:"更改团体", placeholder:"输入消息", me:"（我）",
     boardTitle:"失联 P 友寻找", boardSub:"寻找聊天中断线的对象，并通过评论重新联系。帖子7天后自动删除。",
     refresh:"刷新", authorLabel:"显示名称", myUnits:"我的推", pickPh:"尚未选择", unitsLabel:"从团体中选择", openHint:"点击展开成员", unitAllChip:function(u){return u+" 全体";}, memberHint:"点击成员进行选择", maxNote:function(a){return a;},
-    cpRule:"本版块用于寻找断线的对象。CP/配对相关内容请务必打开下方标签。未加标签的帖子可能被管理员删除。", cpToggleT:"这是与 CP / 配对相关的帖子", cpToggleD:"开启后默认隐藏，仅对选择查看的人显示。", cpBadge:"CP", postLangLabel:"帖子语言", transNote:"本页面使用翻译工具翻译，可能有不自然的表达。", limitNote:function(x){return "本站使用免费服务器运行，每天有使用次数上限。达到上限后会暂时无法连接，每天 "+x+" 重新开放。";}, quotaReset:function(x){return "每天 "+x+" 重新开放。";},
+    cpRule:"本版块用于寻找断线的对象。CP相关内容请务必打开下方标签。未加标签的帖子可能被管理员删除。", cpToggleT:"这是与 CP 相关的帖子", cpToggleD:"开启后默认隐藏，仅对选择查看的人显示。", cpBadge:"CP", postLangLabel:"帖子语言", transNote:"本页面使用翻译工具翻译，可能有不自然的表达。", peerAway:"对方的连接暂时断开了，正在等待对方回来…", peerBack:"对方已回来。",
     cpHidden:function(n){return "已隐藏 "+n+" 条 CP 帖子";}, cpShowing:function(n){return "正在查看 "+n+" 条 CP 帖子";}, cpShowBtn:"查看 CP 帖子", cpHideBtn:"重新隐藏",
-    cpWarnT:"要查看 CP 帖子吗？", cpWarnB:"CP/配对帖子中可能含有因喜好而产生分歧的内容。开启查看后，引发争吵的评论仍可能被删除。（可随时重新隐藏）", cpWarnYes:"确认并查看",
+    cpWarnT:"要查看 CP 帖子吗？", cpWarnB:"CP帖子中可能含有因喜好而产生分歧的内容。开启查看后，引发争吵的评论仍可能被删除。（可随时重新隐藏）", cpWarnYes:"确认并查看",
     admKeyPh:"管理员密钥", admLoginBtn:"管理员模式", admOnText:"管理员模式 · 可删除所有帖子/评论", admOut:"关闭", admBad:"密钥不正确。", admLocked:"尝试次数过多，请10分钟后再试。", admDelConfirm:"以管理员权限删除吗？", admOk:"管理员模式已开启。",
     boardCount:function(n){return n+" 条帖子";}, boardPh:"请写下断线前聊过的内容或想找的对象的特征。", boardSubmit:"发布",
     all:"全部", pinned:"我的帖子", boardEmpty:"还没有帖子。来发第一条吧！",
@@ -577,7 +562,6 @@ var I18N = {
     noServer:"正在連線伺服器，請稍後再試。",
     rtError:"伺服器連線不穩定，請稍後再試。",
     sendFailed:"對方連線不穩定，訊息未能送達。",
-    quotaTitle:"今日使用次數已達上限！", quotaDesc:"由於每日免費請求次數已滿，暫時停止存取。稍後將自動重新開放。",
     matchingTitle:"正在等待配對的 P 友…", matchingSub:"其他使用者開始配對後會立即連線。",
     scopeLangAll:"語言：全部", scopeLangSame:function(c){return "語言：僅"+c;}, scopeUnitAll:"團體：全部", scopeUnitSame:"團體：僅重合時",
     cancelMatch:"取消配對", partnerDefault:"對方 P", myNickPrefix:"我的暱稱：", leave:"離開",
@@ -587,9 +571,9 @@ var I18N = {
     rematch:"找新 P 友", changeUnit:"更改團體", placeholder:"輸入訊息", me:"（我）",
     boardTitle:"失聯 P 友尋找", boardSub:"尋找聊天中斷線的對象，並透過留言重新聯繫。貼文7天後自動刪除。",
     refresh:"重新整理", authorLabel:"顯示名稱", myUnits:"我的推", pickPh:"尚未選擇", unitsLabel:"從團體中選擇", openHint:"點擊展開成員", unitAllChip:function(u){return u+" 全體";}, memberHint:"點擊成員進行選擇", maxNote:function(a){return a;},
-    cpRule:"本版用於尋找斷線的對象。CP/配對相關內容請務必開啟下方標籤。未加標籤的貼文可能被管理員刪除。", cpToggleT:"這是與 CP / 配對相關的貼文", cpToggleD:"開啟後預設隱藏，僅對選擇檢視的人顯示。", cpBadge:"CP", postLangLabel:"貼文語言", transNote:"本頁面使用翻譯工具翻譯，可能有不自然的表達。", limitNote:function(x){return "本站使用免費伺服器運行，每天有使用次數上限。達到上限後會暫時無法連線，每天 "+x+" 重新開放。";}, quotaReset:function(x){return "每天 "+x+" 重新開放。";},
+    cpRule:"本版用於尋找斷線的對象。CP相關內容請務必開啟下方標籤。未加標籤的貼文可能被管理員刪除。", cpToggleT:"這是與 CP 相關的貼文", cpToggleD:"開啟後預設隱藏，僅對選擇檢視的人顯示。", cpBadge:"CP", postLangLabel:"貼文語言", transNote:"本頁面使用翻譯工具翻譯，可能有不自然的表達。", peerAway:"對方的連線暫時中斷了，正在等待對方回來…", peerBack:"對方已回來。",
     cpHidden:function(n){return "已隱藏 "+n+" 則 CP 貼文";}, cpShowing:function(n){return "正在檢視 "+n+" 則 CP 貼文";}, cpShowBtn:"檢視 CP 貼文", cpHideBtn:"重新隱藏",
-    cpWarnT:"要檢視 CP 貼文嗎？", cpWarnB:"CP/配對貼文中可能含有因喜好而產生分歧的內容。開啟檢視後，引發爭吵的留言仍可能被刪除。（可隨時重新隱藏）", cpWarnYes:"確認並檢視",
+    cpWarnT:"要檢視 CP 貼文嗎？", cpWarnB:"CP貼文中可能含有因喜好而產生分歧的內容。開啟檢視後，引發爭吵的留言仍可能被刪除。（可隨時重新隱藏）", cpWarnYes:"確認並檢視",
     admKeyPh:"管理員金鑰", admLoginBtn:"管理員模式", admOnText:"管理員模式 · 可刪除所有貼文/留言", admOut:"關閉", admBad:"金鑰不正確。", admLocked:"嘗試次數過多，請10分鐘後再試。", admDelConfirm:"以管理員權限刪除嗎？", admOk:"管理員模式已開啟。",
     boardCount:function(n){return n+" 則貼文";}, boardPh:"請寫下斷線前聊過的內容或想找的對象的特徵。", boardSubmit:"發佈",
     all:"全部", pinned:"我的貼文", boardEmpty:"還沒有貼文。來發第一則吧！",
@@ -611,7 +595,6 @@ var I18N = {
     noServer:"กำลังเชื่อมต่อเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้งในอีกสักครู่",
     rtError:"การเชื่อมต่อไม่เสถียร กรุณาลองใหม่อีกครั้งในอีกสักครู่",
     sendFailed:"ส่งข้อความไม่สำเร็จเพราะการเชื่อมต่อของอีกฝ่ายไม่เสถียร",
-    quotaTitle:"ถึงขีดจำกัดการใช้งานของวันนี้แล้ว!", quotaDesc:"ปิดการเข้าใช้ชั่วคราวเพราะโควตาคำขอฟรีรายวันเต็ม จะเปิดให้ใช้ใหม่อัตโนมัติในอีกไม่นาน",
     matchingTitle:"กำลังรอ P ที่จะจับคู่…", matchingSub:"เมื่อมีผู้ใช้คนอื่นเริ่มจับคู่ จะเชื่อมต่อทันที",
     scopeLangAll:"ภาษา: ทั้งหมด", scopeLangSame:function(c){return "ภาษา: เฉพาะ "+c;}, scopeUnitAll:"ยูนิต: ทั้งหมด", scopeUnitSame:"ยูนิต: เฉพาะที่ตรงกัน",
     cancelMatch:"ยกเลิกการจับคู่", partnerDefault:"P ของอีกฝ่าย", myNickPrefix:"ชื่อของฉัน: ", leave:"ออก",
@@ -621,9 +604,9 @@ var I18N = {
     rematch:"หา P คนใหม่", changeUnit:"เปลี่ยนยูนิต", placeholder:"พิมพ์ข้อความ", me:" (ฉัน)",
     boardTitle:"ตามหา P ที่หลุดไป", boardSub:"ตามหาคนที่คุยกันแล้วหลุด แล้วตอบในคอมเมนต์เพื่อกลับมาคุยกันอีกครั้ง โพสต์จะถูกลบอัตโนมัติหลัง 7 วัน",
     refresh:"รีเฟรช", authorLabel:"ชื่อที่แสดง", myUnits:"ผู้ที่ฉันชอบ", pickPh:"ยังไม่ได้เลือก", unitsLabel:"เลือกจากยูนิต", openHint:"แตะเพื่อดูสมาชิก", unitAllChip:function(u){return "ทั้งยูนิต "+u;}, memberHint:"แตะสมาชิกเพื่อเลือก", maxNote:function(a){return a;},
-    cpRule:"บอร์ดนี้ใช้สำหรับตามหาคนที่คุยกันแล้วหลุด หากเป็นเรื่อง CP / คัปปลิ้ง โปรดเปิดแท็กด้านล่าง โพสต์ที่ไม่ติดแท็กอาจถูกแอดมินลบ", cpToggleT:"โพสต์นี้เกี่ยวกับ CP / คัปปลิ้ง", cpToggleD:"เมื่อเปิดจะซ่อนไว้ตามค่าเริ่มต้น และแสดงเฉพาะผู้ที่เลือกดู", cpBadge:"CP", postLangLabel:"ภาษาของโพสต์", transNote:"แปลด้วยเครื่องมือแปลภาษา อาจมีสำนวนที่ไม่เป็นธรรมชาติ", limitNote:function(x){return "เว็บนี้ใช้เซิร์ฟเวอร์ฟรี จึงมีขีดจำกัดการใช้งานต่อวัน เมื่อถึงขีดจำกัดจะเข้าใช้งานไม่ได้ชั่วคราว และเปิดใหม่ทุกวันเวลา "+x;}, quotaReset:function(x){return "เปิดใหม่ทุกวันเวลา "+x;},
+    cpRule:"บอร์ดนี้ใช้สำหรับตามหาคนที่คุยกันแล้วหลุด หากเป็นเรื่อง CP โปรดเปิดแท็กด้านล่าง โพสต์ที่ไม่ติดแท็กอาจถูกแอดมินลบ", cpToggleT:"โพสต์นี้เกี่ยวกับ CP", cpToggleD:"เมื่อเปิดจะซ่อนไว้ตามค่าเริ่มต้น และแสดงเฉพาะผู้ที่เลือกดู", cpBadge:"CP", postLangLabel:"ภาษาของโพสต์", transNote:"แปลด้วยเครื่องมือแปลภาษา อาจมีสำนวนที่ไม่เป็นธรรมชาติ", peerAway:"การเชื่อมต่อของอีกฝ่ายหลุดชั่วคราว กำลังรอให้กลับมา…", peerBack:"อีกฝ่ายกลับมาแล้ว",
     cpHidden:function(n){return "ซ่อนโพสต์ CP ไว้ "+n+" โพสต์";}, cpShowing:function(n){return "กำลังดูโพสต์ CP "+n+" โพสต์";}, cpShowBtn:"ดูโพสต์ CP", cpHideBtn:"ซ่อนอีกครั้ง",
-    cpWarnT:"ต้องการดูโพสต์ CP ไหม?", cpWarnB:"โพสต์ CP / คัปปลิ้งอาจมีเนื้อหาที่แต่ละคนชอบไม่เหมือนกัน แม้เปิดดูแล้ว คอมเมนต์ที่ก่อให้เกิดการทะเลาะอาจถูกลบ (ซ่อนอีกครั้งได้ทุกเมื่อ)", cpWarnYes:"ยืนยันและดู",
+    cpWarnT:"ต้องการดูโพสต์ CP ไหม?", cpWarnB:"โพสต์ CPอาจมีเนื้อหาที่แต่ละคนชอบไม่เหมือนกัน แม้เปิดดูแล้ว คอมเมนต์ที่ก่อให้เกิดการทะเลาะอาจถูกลบ (ซ่อนอีกครั้งได้ทุกเมื่อ)", cpWarnYes:"ยืนยันและดู",
     admKeyPh:"คีย์แอดมิน", admLoginBtn:"โหมดแอดมิน", admOnText:"โหมดแอดมิน · ลบโพสต์/คอมเมนต์ได้ทั้งหมด", admOut:"ปิด", admBad:"คีย์ไม่ถูกต้อง", admLocked:"ลองหลายครั้งเกินไป กรุณาลองใหม่ใน 10 นาที", admDelConfirm:"ลบด้วยสิทธิ์แอดมินไหม?", admOk:"เปิดโหมดแอดมินแล้ว",
     boardCount:function(n){return n+" โพสต์";}, boardPh:"เขียนเรื่องที่คุยกันก่อนหลุด หรือลักษณะของคนที่ต้องการตามหา", boardSubmit:"โพสต์",
     all:"ทั้งหมด", pinned:"โพสต์ของฉัน", boardEmpty:"ยังไม่มีโพสต์ มาเป็นคนแรกที่โพสต์กันเถอะ!",
@@ -645,7 +628,6 @@ var I18N = {
     noServer:"Sedang menghubungkan ke server. Coba lagi sebentar lagi.",
     rtError:"Koneksi tidak stabil. Coba lagi sebentar lagi.",
     sendFailed:"Pesan tidak terkirim karena koneksi lawan bicara tidak stabil.",
-    quotaTitle:"Batas penggunaan hari ini tercapai!", quotaDesc:"Akses dijeda karena batas permintaan gratis harian sudah habis. Akan dibuka kembali otomatis sebentar lagi.",
     matchingTitle:"Menunggu P untuk dicocokkan…", matchingSub:"Kamu akan langsung terhubung saat pengguna lain mulai mencari.",
     scopeLangAll:"Bahasa: semua", scopeLangSame:function(c){return "Bahasa: hanya "+c;}, scopeUnitAll:"Unit: semua", scopeUnitSame:"Unit: hanya yang sama",
     cancelMatch:"Batalkan", partnerDefault:"P lawan bicara", myNickPrefix:"Namaku: ", leave:"Keluar",
@@ -655,9 +637,9 @@ var I18N = {
     rematch:"Cari P Baru", changeUnit:"Ganti Unit", placeholder:"Ketik pesan", me:" (Aku)",
     boardTitle:"Cari P yang Terputus", boardSub:"Cari orang yang obrolannya terputus dan balas di komentar untuk tersambung lagi. Postingan dihapus otomatis setelah 7 hari.",
     refresh:"Muat ulang", authorLabel:"Nama tampilan", myUnits:"Favoritku", pickPh:"Belum memilih", unitsLabel:"Pilih dari unit", openHint:"Ketuk untuk melihat anggota", unitAllChip:function(u){return "Semua "+u;}, memberHint:"Ketuk anggota untuk memilih", maxNote:function(a){return a;},
-    cpRule:"Papan ini untuk mencari orang yang obrolannya terputus. Untuk pembahasan CP / shipping, wajib aktifkan tag di bawah. Postingan tanpa tag bisa dihapus admin.", cpToggleT:"Postingan ini tentang CP / shipping", cpToggleD:"Disembunyikan secara default dan hanya ditampilkan bagi yang memilih melihatnya.", cpBadge:"CP", postLangLabel:"Bahasa postingan", transNote:"Diterjemahkan dengan alat penerjemah, jadi mungkin ada kalimat yang terdengar janggal.", limitNote:function(x){return "Situs ini memakai server gratis sehingga ada batas penggunaan harian. Jika batas tercapai, akses dijeda dan dibuka kembali setiap hari pukul "+x+".";}, quotaReset:function(x){return "Dibuka kembali setiap hari pukul "+x+".";},
+    cpRule:"Papan ini untuk mencari orang yang obrolannya terputus. Untuk pembahasan CP, wajib aktifkan tag di bawah. Postingan tanpa tag bisa dihapus admin.", cpToggleT:"Postingan ini tentang CP", cpToggleD:"Disembunyikan secara default dan hanya ditampilkan bagi yang memilih melihatnya.", cpBadge:"CP", postLangLabel:"Bahasa postingan", transNote:"Diterjemahkan dengan alat penerjemah, jadi mungkin ada kalimat yang terdengar janggal.", peerAway:"Koneksi lawan bicara terputus sementara. Menunggu mereka kembali…", peerBack:"Lawan bicara sudah kembali.",
     cpHidden:function(n){return n+" postingan CP disembunyikan";}, cpShowing:function(n){return "Menampilkan "+n+" postingan CP";}, cpShowBtn:"Lihat postingan CP", cpHideBtn:"Sembunyikan lagi",
-    cpWarnT:"Tampilkan postingan CP?", cpWarnB:"Postingan CP / shipping bisa berisi hal yang selera orang berbeda-beda. Meski sudah ditampilkan, komentar yang memicu pertengkaran tetap bisa dihapus. (Bisa disembunyikan lagi kapan saja.)", cpWarnYes:"Konfirmasi dan tampilkan",
+    cpWarnT:"Tampilkan postingan CP?", cpWarnB:"Postingan CP bisa berisi hal yang selera orang berbeda-beda. Meski sudah ditampilkan, komentar yang memicu pertengkaran tetap bisa dihapus. (Bisa disembunyikan lagi kapan saja.)", cpWarnYes:"Konfirmasi dan tampilkan",
     admKeyPh:"Kunci admin", admLoginBtn:"Mode admin", admOnText:"Mode admin · bisa menghapus semua postingan/komentar", admOut:"Matikan", admBad:"Kunci salah.", admLocked:"Terlalu banyak percobaan. Coba lagi dalam 10 menit.", admDelConfirm:"Hapus sebagai admin?", admOk:"Mode admin aktif.",
     boardCount:function(n){return n+" postingan";}, boardPh:"Tulis apa yang kalian bicarakan sebelum terputus atau ciri orang yang dicari.", boardSubmit:"Kirim",
     all:"Semua", pinned:"Postinganku", boardEmpty:"Belum ada postingan. Jadilah yang pertama!",
@@ -681,7 +663,7 @@ var S = {
   online:0, room:null, partner:"", ended:false,
   fU:null, fM:null, fL:null, postLang:null, cpOn:false, showCp:false, admin:false, adminKey:"", pendingCp:false, posts:[], expanded:{}, pendingDel:null, boardDirty:false, submitting:false,
   sock:null, pingTimer:null, reconnectTimer:null, attempt:0, lastPong:Date.now(), outbox:[], lastTyping:0,
-  typingHide:null, unlockTimer:null, gaveUp:false, postsAt:0, loadingBoard:false
+  typingHide:null, gaveUp:false, anchor:null, ignoreScrollUntil:0, postsAt:0, loadingBoard:false
 };
 var clientId = store.get("enstar_client_id");
 if (!clientId) { clientId = "user-" + Math.random().toString(36).slice(2,10); store.set("enstar_client_id", clientId); }
@@ -728,36 +710,11 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2600);
 }
 
-/* ---------- quota lock (auto-expires) ---------- */
-function isLocked(){
-  var until = Number(store.get(LOCK_KEY) || 0);
-  if (until && Date.now() > until) { store.del(LOCK_KEY); return false; }
-  return until > 0;
-}
-function scheduleUnlock(){
-  clearTimeout(S.unlockTimer);
-  var until = Number(store.get(LOCK_KEY) || 0);
-  if (!until) return;
-  S.unlockTimer = setTimeout(function(){
-    if (!isLocked()) { render(); if (S.tab === "board") loadBoard(); connect(true); }
-  }, Math.max(1000, until - Date.now() + 500));
-}
-function lockQuota(){
-  store.set(LOCK_KEY, String(Date.now() + LOCK_MS));
-  scheduleUnlock();
-  clearTimeout(S.reconnectTimer); S.reconnectTimer = null;
-  clearInterval(S.pingTimer); S.pingTimer = null;
-  if (S.sock) { var s = S.sock; S.sock = null; try { s.close(1000, "quota_locked"); } catch(_) {} }
-  setConn("off");
-  render();
-}
-
 /* ---------- rendering / visibility ---------- */
 function render(){
-  var locked = isLocked();
-  var view = locked ? "quota" : (S.tab === "board" ? "board" : S.screen);
+  var view = S.tab === "board" ? "board" : S.screen;
   document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("active", v.id === "view-" + view); });
-  $("tabbar").classList.toggle("hidden", locked || (S.tab === "random" && S.screen === "chat"));
+  $("tabbar").classList.toggle("hidden", S.tab === "random" && S.screen === "chat");
   document.querySelectorAll("#tabbar button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-v") === S.tab); });
   $("topbar").classList.toggle("hidden", false);
 }
@@ -774,11 +731,6 @@ function setConn(state){
   S.connState = state;
 }
 
-function resetTime(){
-  var d = new Date(); d.setUTCHours(24, 0, 0, 0);   // 매일 00:00 UTC (한국 09:00)에 한도 초기화
-  try { return d.toLocaleTimeString(LOCALE[S.lang] || "en", { hour:"2-digit", minute:"2-digit" }); }
-  catch(_) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-}
 function applyI18n(){
   document.documentElement.lang = LOCALE[S.lang] || "en";
   document.title = t("appTitle");
@@ -786,8 +738,6 @@ function applyI18n(){
   $("chatInput").placeholder = t("placeholder");
   $("postInput").placeholder = t("boardPh");
   $("typingText").textContent = t("typing");
-  $("limitNote").textContent = t("limitNote", resetTime());
-  $("quotaReset").textContent = t("quotaReset", resetTime());
   var tn = t("transNote") || ""; $("transNote").textContent = tn; $("transNote").classList.toggle("hidden", !tn);
   $("endedText").textContent = t("ended");
   $("confirmMsg").textContent = t("confirmDel");
@@ -887,7 +837,6 @@ function lobbyPayload(type){
   return { type:type, nick:S.nick, units:S.units, lang:S.lang, matchLangMode:S.langMode, matchUnitMode:S.unitMode };
 }
 function send(payload){
-  if (isLocked()) return false;
   if (S.sock && S.sock.readyState === 1) {
     try { S.sock.send(JSON.stringify(payload)); return true; } catch(_) {}
   }
@@ -902,7 +851,6 @@ function flushOutbox(){
 }
 function connect(manual){
   if (manual) { S.attempt = 0; S.gaveUp = false; }
-  if (isLocked()) return;
   if (S.sock && (S.sock.readyState === 0 || S.sock.readyState === 1)) return;
   clearTimeout(S.reconnectTimer); S.reconnectTimer = null;
   setConn("connecting");
@@ -915,8 +863,10 @@ function connect(manual){
   try { ws = new WebSocket(url); } catch(_) { scheduleReconnect(); return; }
   S.sock = ws;
 
+  var opened = false;
   ws.addEventListener("open", function(){
     if (S.sock !== ws) return;
+    opened = true;
     S.attempt = 0; S.lastPong = Date.now();
     setConn("open"); setNotice("");
     flushOutbox();
@@ -937,14 +887,14 @@ function connect(manual){
     if (S.sock !== ws) return;
     setConn("off");
     clearInterval(S.pingTimer); S.pingTimer = null;
-    if (isLocked()) return;
     scheduleReconnect();
   });
   ws.addEventListener("error", function(){});
 }
 function scheduleReconnect(){
-  if (document.hidden) return;                       // 백그라운드에선 재연결하지 않음 (돌아오면 연결)
-  if (S.attempt >= MAX_ATTEMPTS) { if (!S.gaveUp) { S.gaveUp = true; toast(t("gaveUp")); } return; }
+  var inChat = S.screen === "chat" && !S.ended;
+  if (document.hidden && !inChat) return;            // 백그라운드에선 재연결하지 않음 (단, 채팅 중이면 방을 지키려고 계속 시도)
+  if (S.attempt >= (inChat ? 12 : MAX_ATTEMPTS)) { if (!S.gaveUp) { S.gaveUp = true; toast(t("gaveUp")); } return; }
   var delays = [2000, 3000, 5000, 8000, 15000, 30000];
   var d = delays[Math.min(S.attempt, delays.length - 1)]; S.attempt++;
   clearTimeout(S.reconnectTimer);
@@ -981,6 +931,8 @@ function onServer(m){
     case "chat_send_failed": sysMsg(t("sendFailed")); return;
     case "typing": showTyping(!!m.isTyping); return;
     case "peer_left": endChat(t("partnerLeft")); return;
+    case "peer_away": if (S.screen === "chat" && !S.ended) sysMsg(t("peerAway")); return;
+    case "peer_back": if (S.screen === "chat" && !S.ended) sysMsg(t("peerBack")); return;
   }
 }
 
@@ -990,7 +942,6 @@ function setNotice(msg){
   el.textContent = msg || ""; el.classList.toggle("hidden", !msg);
 }
 function toggleLobby(key){
-  if (isLocked()) return;
   setNotice("");
   var i = S.units.indexOf(key);
   if (i !== -1) S.units.splice(i, 1);
@@ -1010,7 +961,6 @@ function removeBoard(i){
   syncNick(); renderChips();
 }
 function startMatching(){
-  if (isLocked()) return;
   setNotice("");
   if (S.unitMode === "same_unit" && !S.units.length) { setNotice(t("needUnit")); return; }
   syncNick(); renderMatchTags();
@@ -1080,7 +1030,6 @@ function endChat(reason){
 }
 function leaveRoom(){ send({ type:"leave_room" }); resetRoom(); setScreen("lobby"); }
 function rematch(){
-  if (isLocked()) return;
   if (S.unitMode === "same_unit" && !S.units.length) { resetRoom(); setScreen("lobby"); setNotice(t("needUnit")); return; }
   syncNick(); resetRoom(); setScreen("matching");
   send(lobbyPayload("rematch"));
@@ -1088,7 +1037,7 @@ function rematch(){
 function toLobby(){ send(lobbyPayload("set_lobby")); resetRoom(); setScreen("lobby"); }
 function onChatSubmit(e){
   e.preventDefault();
-  if (isLocked() || S.ended) return;
+  if (S.ended) return;
   var inp = $("chatInput"), text = (inp.value || "").trim();
   if (!text) return;
   var payload = { type:"chat_msg", text:text };
@@ -1098,7 +1047,7 @@ function onChatSubmit(e){
   inp.value = ""; inp.focus();
 }
 function onChatTyping(){
-  if (isLocked() || S.ended) return;
+  if (S.ended) return;
   if (!($("chatInput").value || "").trim()) return;
   var now = Date.now();
   if (now - S.lastTyping < 900) return;
@@ -1113,7 +1062,6 @@ function setBoardNotice(msg){
 async function api(path, opts){
   var res = await fetch(WORKER_BASE_URL + path, opts);
   var data = null; try { data = await res.json(); } catch(_) {}
-  if (res.status === 429 && !(data && data.error === "LOCKED")) { lockQuota(); throw new Error("quota"); }
   if (!res.ok || !data || !data.ok) { var er = new Error("fail"); er.code = data && data.error; throw er; }
   return data;
 }
@@ -1122,12 +1070,12 @@ function postJson(path, body){
 }
 function boardStale(){ return Date.now() - S.postsAt > BOARD_STALE_MS; }
 async function loadBoard(){
-  if (isLocked() || S.loadingBoard) return;
+  if (S.loadingBoard) return;
   S.loadingBoard = true;
   try {
     var d = await api("/board", { cache:"no-store" });
     if (Array.isArray(d.posts)) { S.posts = d.posts; S.postsAt = Date.now(); setBoardNotice(""); renderBoardAll(); }
-  } catch(e) { if (!isLocked()) setBoardNotice(t("rtError")); }
+  } catch(e) { setBoardNotice(t("rtError")); }
   finally { S.loadingBoard = false; }
 }
 function hasDraft(){
@@ -1164,7 +1112,7 @@ function postHtml(p, pinned){
   var delBtn = "";
   if (mine) delBtn = '<button type="button" class="btn soft-danger sm" data-act="postDel" data-p="' + pid + '">' + esc(t("del")) + '</button>';
   else if (S.admin) delBtn = '<button type="button" class="btn admdel sm" data-act="admPostDel" data-p="' + pid + '">' + esc(t("del")) + '</button>';
-  return '<article class="card post' + (pinned ? " mine" : "") + (p.cp ? " cp" : "") + '">' +
+  return '<article class="card post' + (pinned ? " mine" : "") + (p.cp ? " cp" : "") + '" data-pid="' + pid + '">' +
     '<div class="post-top"><div class="post-meta">' +
       (p.cp ? '<span class="badge cp">' + esc(t("cpBadge")) + '</span>' : "") +
       (pinned ? '<span class="badge pin">' + esc(t("pinned")) + '</span>' : "") +
@@ -1179,10 +1127,40 @@ function postHtml(p, pinned){
       '<button type="submit" class="btn primary sm">' + esc(t("commentSubmit")) + '</button></form>' +
     '</div></article>';
 }
+/* 바뀐 글만 갈아끼운다 (전체를 다시 그리면 스크롤이 조금씩 밀려서) */
+function patchPosts(box, list, mine){
+  var old = {};
+  Array.prototype.forEach.call(box.children, function(el){ var k = el.getAttribute("data-pid"); if (k) old[k] = el; });
+  var keep = {}, prev = null;
+  list.forEach(function(p){
+    var html = postHtml(p, mine), el = keep[p.id] ? null : old[p.id];   // 같은 id가 두 번 와도 깨지지 않게
+    if (!el || el.__h !== html) {
+      var tpl = document.createElement("div"); tpl.innerHTML = html;
+      var n = tpl.firstElementChild; n.__h = html;
+      if (el) box.replaceChild(n, el);
+      el = n;
+    }
+    keep[p.id] = true;
+    var want = prev ? prev.nextElementSibling : box.firstElementChild;
+    if (el !== want) box.insertBefore(el, want);
+    prev = el;
+  });
+  Array.prototype.slice.call(box.children).forEach(function(el){
+    var k = el.getAttribute("data-pid");
+    if (!k || !keep[k]) box.removeChild(el);
+  });
+}
 function renderBoardAll(force){
   if (!force && hasDraft()) { S.boardDirty = true; return; }
   S.boardDirty = false;
   var view = $("view-board"), top = view.scrollTop;
+  // 스크롤 위치 고정용: 지금 화면 맨 위에 보이는 글과, 그 글이 화면 맨 위에서 얼마나 떨어져 있는지 기억해 둔다
+  // (사용자가 직접 스크롤한 뒤의 기준을 계속 쓴다 → 소수점 오차가 쌓여서 조금씩 밀리지 않음)
+  var anchorId = null, anchorOff = 0;
+  if (top > 4) {
+    var a0 = (!force && S.anchor) ? S.anchor : captureAnchor(view);
+    if (a0) { anchorId = a0.id; anchorOff = a0.off; }
+  }
   function matchF(p){
     if (S.fL && p.lang !== S.fL) return false;
     if (!S.fU) return true;
@@ -1204,16 +1182,34 @@ function renderBoardAll(force){
   $("cpBarBtn").textContent = S.showCp ? t("cpHideBtn") : t("cpShowBtn");
   $("cpToggle").classList.toggle("on", S.cpOn);
   $("boardCount").textContent = t("boardCount", mine.length + others.length);
-  $("myPosts").innerHTML = mine.map(function(p){ return postHtml(p, true); }).join("");
-  $("allPosts").innerHTML = (!mine.length && !others.length)
-    ? '<div class="empty">' + esc(t("boardEmpty")) + '</div>'
-    : others.map(function(p){ return postHtml(p, false); }).join("");
+  patchPosts($("myPosts"), mine, true);
+  if (!mine.length && !others.length) $("allPosts").innerHTML = '<div class="empty">' + esc(t("boardEmpty")) + '</div>';
+  else patchPosts($("allPosts"), others, false);
   renderAdmin();
   view.scrollTop = top;
+  if (anchorId) {
+    // 새 글/댓글이 위에 추가돼도 보고 있던 글이 같은 자리에 머물도록 보정
+    var el = null, all = view.querySelectorAll("article.post[data-pid]");
+    for (var k = 0; k < all.length; k++) { if (all[k].getAttribute("data-pid") === anchorId) { el = all[k]; break; } }
+    if (el) {
+      var delta = (el.getBoundingClientRect().top - view.getBoundingClientRect().top) - anchorOff;
+      if (delta) { S.ignoreScrollUntil = Date.now() + 120; view.scrollTop = view.scrollTop + delta; }
+      S.anchor = { id: anchorId, off: anchorOff };
+    } else { S.anchor = null; }
+  } else { S.anchor = null; }
+}
+function captureAnchor(view){
+  if (view.scrollTop <= 4) return null;
+  var vr = view.getBoundingClientRect(), cards = view.querySelectorAll("article.post[data-pid]");
+  for (var i = 0; i < cards.length; i++) {
+    var r = cards[i].getBoundingClientRect();
+    if (r.bottom > vr.top + 1) return { id: cards[i].getAttribute("data-pid"), off: r.top - vr.top };
+  }
+  return null;
 }
 async function createPost(e){
   e.preventDefault();
-  if (isLocked() || S.submitting) return;
+  if (S.submitting) return;
   setBoardNotice("");
   var inp = $("postInput"), content = (inp.value || "").trim();
   if (!content) { setBoardNotice(t("needContent")); inp.focus(); return; }
@@ -1222,11 +1218,10 @@ async function createPost(e){
   try {
     var d = await postJson("/board", { authorId:clientId, nick:boardNick(), units:S.bp.slice(0, MAX_PICKS), cp:S.cpOn, lang:S.postLang || S.lang, content:content });
     S.posts = d.posts; S.postsAt = Date.now(); inp.value = ""; S.cpOn = false; renderBoardAll(true);
-  } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
+  } catch(_) { setBoardNotice(t("rtError")); }
   finally { S.submitting = false; $("postBtn").disabled = false; }
 }
 async function addComment(form){
-  if (isLocked()) return;
   var pid = form.getAttribute("data-p"), inp = form.querySelector("input");
   var text = (inp.value || "").trim();
   if (!text) return;
@@ -1235,7 +1230,7 @@ async function addComment(form){
     var d = await postJson("/board/comment", { postId:pid, authorId:clientId, authorNick:boardNick(), text:text });
     S.posts = d.posts; S.postsAt = Date.now(); S.expanded[pid] = true; inp.value = "";
     renderBoardAll(true);
-  } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
+  } catch(_) { setBoardNotice(t("rtError")); }
 }
 function admNotice(msg){ var el = $("admNotice"); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); }
 function renderAdmin(){
@@ -1251,7 +1246,7 @@ function renderAdmin(){
 function admError(e){
   if (e && e.code === "LOCKED") { admNotice(t("admLocked")); return; }
   if (e && e.code === "BAD_KEY") { admNotice(t("admBad")); admOff(); return; }
-  if (!isLocked()) setBoardNotice(t("rtError"));
+  setBoardNotice(t("rtError"));
 }
 function admOff(){
   S.admin = false; S.adminKey = "";
@@ -1259,7 +1254,6 @@ function admOff(){
   renderBoardAll(true);
 }
 async function admLogin(){
-  if (isLocked()) return;
   var key = ($("admKey").value || "").trim();
   if (!key) return;
   admNotice("");
@@ -1274,14 +1268,14 @@ function askDelete(action){ S.pendingDel = action; $("confirmMsg").textContent =
 function closeConfirm(){ S.pendingDel = null; $("confirm").classList.remove("show"); }
 async function doDelete(){
   var a = S.pendingDel; closeConfirm();
-  if (!a || isLocked()) return;
+  if (!a) return;
   try {
     var d;
     if (a.adm) d = await postJson("/admin/delete", { postId:a.p, commentId:a.c || "", adminKey:S.adminKey });
     else if (a.kind === "post") d = await postJson("/board/delete", { postId:a.p, authorId:clientId });
     else d = await postJson("/board/comment/delete", { postId:a.p, commentId:a.c, authorId:clientId });
     S.posts = d.posts; S.postsAt = Date.now(); renderBoardAll(true);
-  } catch(e) { if (a.adm) admError(e); else if (!isLocked()) setBoardNotice(t("rtError")); }
+  } catch(e) { if (a.adm) admError(e); else setBoardNotice(t("rtError")); }
 }
 
 /* ---------- events ---------- */
@@ -1290,7 +1284,7 @@ document.addEventListener("click", function(e){
   if (!el) return;
   var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
   switch (act) {
-    case "tab": if (!isLocked()) setTab(v); break;
+    case "tab": setTab(v); break;
     case "unitOpen": S.open = (S.open === v ? null : v); renderChips(); break;
     case "lobUnit": toggleLobby(mkKey(v)); break;
     case "pickUnit": toggleBoard(mkKey(v)); break;
@@ -1347,18 +1341,17 @@ document.addEventListener("focusout", function(e){
 $("langSelect").addEventListener("change", function(){
   var l = this.value; if (!I18N[l]) return;
   S.lang = l; store.set("enstar_chat_lang", l); applyI18n();
-  if (isLocked()) return;
   if (S.screen === "matching") send(lobbyPayload("join_queue"));
   else if (S.screen === "lobby") send(lobbyPayload("set_lobby"));
 });
 document.addEventListener("visibilitychange", function(){
-  if (document.visibilityState === "visible" && !isLocked()) {
+  if (document.visibilityState === "visible") {
     S.attempt = 0; S.gaveUp = false;
     checkAlive();
     if (S.tab === "board" && boardStale()) loadBoard();
   }
 });
-window.addEventListener("online", function(){ if (!isLocked()) { S.attempt = 0; S.gaveUp = false; checkAlive(); } });
+window.addEventListener("online", function(){ S.attempt = 0; S.gaveUp = false; checkAlive(); });
 
 /* 키보드가 올라와도 입력창이 가려지지 않도록 화면 높이를 실제 보이는 영역에 맞춘다 */
 function fitHeight(){
@@ -1384,8 +1377,11 @@ $("langSelect").value = S.lang;
 fitHeight();
 applyI18n();
 render();
-if (isLocked()) { scheduleUnlock(); }
-else { connect(); }
+$("view-board").addEventListener("scroll", function(){
+  if (Date.now() < S.ignoreScrollUntil) return;
+  S.anchor = captureAnchor($("view-board"));
+}, { passive:true });
+connect();
 })();
 </script>
 </body>
