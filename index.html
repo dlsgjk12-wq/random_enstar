@@ -1,1392 +1,2037 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-<meta name="theme-color" content="#0ea5e9" />
-<title>랜덤 앙스타 트친 찾기</title>
-<style>
-:root{
-  --bg:#f3f9ff; --surface:#ffffff; --surface-2:#f0f9ff; --ink:#334155; --title:#082f49; --muted:#64748b; --line:#e0f2fe; --line-2:#bae6fd;
-  --brand:#0ea5e9; --brand-dark:#0284c7; --brand-soft:#e0f2fe; --brand-ink:#075985;
-  --ok:#10b981; --danger:#f43f5e; --warn:#f59e0b;
-  --shadow:0 3px 14px 0 rgba(56,189,248,.12); --r:16px; --app-h:100dvh;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR","Noto Sans JP",sans-serif;font-size:14px;touch-action:manipulation}
-button,input,textarea,select{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:none;padding:0}
-button:disabled{opacity:.5;cursor:default}
-.hidden{display:none !important}
-svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-
-#app{height:var(--app-h);max-width:520px;margin:0 auto;display:flex;flex-direction:column;position:relative;background:var(--bg)}
-
-/* ---------- top bar ---------- */
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;flex:none;background:rgba(255,255,255,.95);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;min-width:0}
-.logo{width:28px;height:28px;border-radius:9px;background:var(--brand-soft);display:grid;place-items:center;color:var(--brand-dark);flex:none;font-size:15px}
-.brand h1{font-size:14px;margin:0;font-weight:800;color:var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.right{display:flex;align-items:center;gap:6px;flex:none}
-.conn{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--muted);padding:5px 9px;border-radius:99px;background:#fffbeb;border:1px solid #fde68a}
-.conn:has(.dot.on){background:#ecfdf5;border-color:#a7f3d0;color:#047857}
-.conn:has(.dot.off){background:#fff1f2;border-color:#fecdd3;color:#e11d48}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:none}
-.dot.on{background:var(--ok)} .dot.off{background:var(--danger)}
-select.lang{appearance:none;-webkit-appearance:none;padding:5px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11px;font-weight:800;color:#334155;outline:none}
-select.lang:focus{border-color:#7dd3fc}
-
-/* ---------- stage / views ---------- */
-main{flex:1;min-height:0;position:relative}
-.view{position:absolute;inset:0;display:none;flex-direction:column}
-.view.active{display:flex}
-.scroll{overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 18px;gap:12px}
-.scroll>*{flex:none}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px}
-h2{margin:0;font-size:14px;font-weight:800;color:var(--title)}
-.sub{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
-.label{font-size:11px;font-weight:800;color:var(--muted);margin-bottom:8px}
-.stack{display:flex;flex-direction:column;gap:14px}
-
-/* ---------- controls ---------- */
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-weight:800;font-size:11px;flex:none}
-.pill .dot{background:var(--ok)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:#f8fcff;color:var(--ink);font-weight:800;font-size:12px;display:inline-flex;gap:6px;align-items:center;transition:transform .08s}
-.chip:active{transform:scale(.96)}
-.chip.sel{background:var(--brand);color:#fff;border-color:var(--brand);box-shadow:0 2px 6px rgba(14,165,233,.3)}
-.chip .n{background:rgba(255,255,255,.25);border-radius:7px;font-size:10px;padding:1px 6px}
-.chips.row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.chips.row::-webkit-scrollbar{display:none}
-.chips.row .chip{flex:none;border-radius:99px;padding:7px 12px;font-size:11px}
-.seg{display:flex;background:#fff;padding:3px;border-radius:12px;border:1px solid var(--line)}
-.seg button{flex:1;padding:8px 6px;border-radius:9px;font-weight:800;font-size:11px;color:#475569}
-.seg button.on{background:var(--brand);color:#fff}
-.nickbox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-.nickbox .sub{font-weight:700}
-.nickbox b{font-size:12px;font-weight:800;color:var(--brand-ink);background:#fff;border:1px solid var(--line-2);border-radius:9px;padding:4px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:12px;font-weight:800;font-size:13px}
-.btn.primary{background:var(--brand);color:#fff;box-shadow:0 2px 8px rgba(14,165,233,.3)}
-.btn.primary:active{background:var(--brand-dark);transform:scale(.99)}
-.btn.ghost{background:#fff;border:1px solid var(--line-2);color:var(--brand-ink)}
-.btn.soft-danger{background:#fff1f2;color:#e11d48;border:1px solid #fecdd3}
-.btn.sm{padding:7px 12px;font-size:11px;border-radius:11px}
-.notice{color:#f43f5e;font-size:11px;font-weight:800;text-align:center;margin:0}
-.cta{position:sticky;bottom:-18px;margin:0 -16px -18px;padding:14px 16px 16px;background:linear-gradient(to top,var(--bg) 60%,rgba(243,249,255,0))}
-
-/* ---------- quota / matching ---------- */
-.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}
-.bigicon{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:24px}
-.bigicon.warn{background:#fff1f2;color:#f43f5e}
-.radar{position:relative;width:120px;height:120px;margin-bottom:8px}
-.radar i{position:absolute;inset:0;border-radius:50%;border:2px solid #7dd3fc;opacity:0;animation:ping 2.4s infinite}
-.radar i:nth-child(2){animation-delay:.8s}.radar i:nth-child(3){animation-delay:1.6s}
-.radar b{position:absolute;inset:30px;border-radius:50%;background:#e0f2fe;display:grid;place-items:center;color:var(--brand);font-size:24px;animation:pulse 1.5s infinite ease-in-out}
-@keyframes ping{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.2);opacity:0}}
-@keyframes pulse{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.08);opacity:.6}}
-.tags{display:flex;flex-direction:column;align-items:center;gap:4px}
-.tag{font-size:11px;font-weight:800;color:#64748b}
-.tag.b{color:var(--brand-dark);font-size:12px}
-
-/* ---------- chat ---------- */
-#view-chat{margin:0 10px;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:var(--r) var(--r) 0 0;overflow:hidden;box-shadow:var(--shadow)}
-.chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(240,249,255,.8);flex:none}
-.chat-head .who{min-width:0}
-.chat-head .who b{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1e293b}
-.chat-head .who b span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chat-head .who small{display:block;color:var(--brand-dark);font-weight:700;font-size:10px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#msgs{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:6px;background:#f8fbff}
-.sys{align-self:center;font-size:10px;font-weight:800;color:#64748b;background:rgba(255,255,255,.9);border:1px solid var(--line);padding:5px 12px;border-radius:99px;margin:4px 0;text-align:center;max-width:90%}
-.who-name{font-size:10px;font-weight:800;color:#94a3b8;margin:6px 4px 0}
-.who-name.me{align-self:flex-end}
-.msg{max-width:78%;padding:9px 14px;border-radius:16px;line-height:1.5;word-break:break-word;white-space:pre-wrap;font-size:13px;font-weight:500;box-shadow:0 1px 2px rgba(15,23,42,.06)}
-.msg.me{align-self:flex-end;background:var(--brand);color:#fff;border-top-right-radius:4px}
-.msg.them{align-self:flex-start;background:#fff;border:1px solid var(--line);color:#334155;border-top-left-radius:4px}
-.msg.pending{opacity:.55}
-.typing{display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:11px;font-weight:800;color:#0284c7;background:#f8fbff;border-top:1px solid var(--line);flex:none}
-.typing span.d{display:inline-flex;gap:3px}
-.typing span.d i{width:6px;height:6px;border-radius:50%;background:#38bdf8;animation:bounce 1s infinite}
-.typing span.d i:nth-child(2){animation-delay:.15s}.typing span.d i:nth-child(3){animation-delay:.3s}
-@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
-.ended{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-top:1px solid var(--line);background:var(--surface-2);flex:none;flex-wrap:wrap}
-.ended span{font-weight:800;font-size:12px;color:#475569}
-.ended .acts{display:flex;gap:8px}
-.composer{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff;flex:none}
-.composer input{flex:1;min-width:0;border:1px solid var(--line);background:#f8fcff;border-radius:12px;padding:11px 14px;font-size:16px;font-weight:500;outline:none;color:#1e293b}
-.composer input:focus,textarea:focus,.cform input:focus{border-color:#7dd3fc}
-.composer button{width:46px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:19px}
-.composer button:active{background:var(--brand-dark)}
-
-/* ---------- board ---------- */
-textarea{width:100%;border:1px solid var(--line);background:#f8fcff;border-radius:12px;padding:11px 14px;font-size:16px;font-weight:500;resize:none;outline:none;min-height:80px;color:#1e293b}
-.row-between{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.post{display:flex;flex-direction:column;gap:10px}
-.post.mine{border:2px solid #7dd3fc;background:rgba(240,249,255,.7)}
-.post-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.post-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.badge{font-size:10px;font-weight:800;padding:3px 8px;border-radius:7px;background:var(--brand-soft);color:var(--brand-ink);white-space:nowrap}
-.badge.pin{background:#fef3c7;color:#92400e}
-.post .nick{font-weight:800;font-size:12px;color:#1e293b}
-.post .time{font-size:10px;color:#94a3b8;font-weight:700}
-.post p{margin:0;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#334155}
-.comments{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
-.cmt{background:rgba(240,249,255,.8);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
-.cmt .h{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;font-weight:800;color:var(--brand-ink)}
-.cmt .h .x{color:#f43f5e;font-size:10px;font-weight:800}
-.cmt .h .tm{color:#94a3b8;font-weight:700;margin-left:6px}
-.cmt div.t{margin-top:2px;font-size:12px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
-.link{font-size:11px;font-weight:800;color:var(--brand-dark);align-self:flex-start}
-.cform{display:flex;gap:8px}
-.cform input{flex:1;min-width:0;border:1px solid var(--line);background:#f8fcff;border-radius:12px;padding:9px 12px;font-size:16px;outline:none}
-.empty{text-align:center;color:#94a3b8;font-weight:800;font-size:12px;padding:28px 10px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
-.iconbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:#f0f9ff;border:1px solid var(--line-2);font-size:11px;font-weight:800;color:#0369a1}
-@keyframes spin{to{transform:rotate(360deg)}}
-.spin svg{animation:spin .6s linear}
-
-/* ---------- tab bar / overlay / toast ---------- */
-.tabbar{display:flex;gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid var(--line);flex:none}
-.tabbar button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 6px;border-radius:12px;font-size:12px;font-weight:800;background:#f0f9ff;color:#075985;border:1px solid var(--line)}
-.tabbar button svg{font-size:15px}
-.tabbar button.on{background:var(--brand);color:#fff;border-color:var(--brand);box-shadow:0 2px 6px rgba(14,165,233,.3)}
-.overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
-.overlay.show{display:flex}
-.sheet{width:100%;max-width:320px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 40px rgba(15,23,42,.2)}
-.sheet b{font-size:13px;color:#1e293b}
-.sheet .btns{display:flex;gap:8px}.sheet .btns .btn{flex:1;padding:10px}
-.btn.danger{background:#f43f5e;color:#fff}
-.toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-12px);background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;font-size:12px;opacity:0;pointer-events:none;transition:.25s;z-index:40;max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-
-/* ---------- picks / member panel ---------- */
-.picks{display:flex;flex-wrap:wrap;gap:8px;min-height:36px;align-items:center}
-.pick{display:inline-flex;align-items:center;gap:6px;padding:7px 8px 7px 12px;border-radius:99px;background:var(--brand);color:#fff;font-weight:800;font-size:12px}
-.pick.unit{background:var(--brand-dark)}
-.pick button{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.28);color:#fff;font-size:11px;line-height:18px}
-.placeholder{font-size:12px;color:#94a3b8;font-weight:700}
-.panel{background:#f8fcff;border:1px dashed var(--line-2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
-.panel .ph{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;color:var(--brand-ink)}
-.chip.open{border-color:var(--brand);color:var(--brand-ink)}
-.chip.sel.open{color:#fff}
-.chip .caret{font-size:8px;opacity:.7}
-.chip.m{border-radius:99px;padding:8px 14px;background:#fff}
-.chip.m.sel{background:var(--brand)}
-.chip.all{border-style:dashed;border-radius:99px;padding:8px 14px;background:#fff;color:var(--brand-ink)}
-.chip.all.sel{border-style:solid;background:var(--brand-dark);color:#fff}
-.note{font-size:10.5px;color:#94a3b8;font-weight:700}
-.lrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:8px}
-.lrow .lrow-t{margin:0}
-.bpick .chips.row{padding-bottom:6px}
-.bpick .chips.row .chip{padding:7px 11px;font-size:11.5px;border-radius:99px}
-.panel .chips .chip{padding:7px 12px;font-size:12px}
-.lobchips .chip{padding:8px 12px;font-size:12px}
-/* ---------- CP / admin ---------- */
-.rule{display:flex;gap:10px;background:#f0f9ff;border:1px solid var(--line-2);border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.55;color:var(--brand-ink);font-weight:700}
-.cpcheck{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px;padding:10px 12px;text-align:left;width:100%}
-.cpcheck b{font-size:12px;color:#9d174d;display:block}
-.cpcheck small{display:block;font-size:10.5px;color:#be185d;font-weight:700;margin-top:2px;line-height:1.4}
-.tg{position:relative;width:46px;height:27px;border-radius:99px;background:#cbd5e1;flex:none;transition:.2s}
-.tg::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.cpcheck.on .tg{background:#ec4899}.cpcheck.on .tg::after{left:22px}
-.cpbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px dashed #f9a8d4;border-radius:14px;padding:11px 14px}
-.cpbar span{font-size:12px;font-weight:800;color:#9d174d}
-.badge.cp{background:#fce7f3;color:#be185d}
-.post.cp{border-color:#fbcfe8;background:#fffafd}
-.admbox{display:flex;gap:8px;align-items:center}
-.admbox input{flex:1;min-width:0;border:1px solid var(--line);background:#f8fcff;border-radius:12px;padding:9px 12px;font-size:16px;outline:none}
-.admbar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:8px 12px}
-.sheet p{margin:0;font-size:12px;line-height:1.6;color:#475569}
-.btn.admdel{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content" />
+  <title>랜덤 앙스타 트친 찾기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    html, body {
+      background-color: #f3f9ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Noto Sans JP", sans-serif;
+      touch-action: manipulation;
+    }
+    .soft-card {
+      box-shadow: 0 3px 14px 0 rgba(56, 189, 248, 0.1);
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 0.5; }
+    }
+    .matching-pulse {
+      animation: pulseRing 1.5s infinite ease-in-out;
+    }
+  </style>
 </head>
-<body>
+<body class="text-slate-700 min-h-dvh flex flex-col">
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
-  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
-  <symbol id="i-board" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.6A8 8 0 1 1 21 12z"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
-  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
-  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-</svg>
+  <!-- 상단 헤더 -->
+  <header id="mainHeader" class="bg-white/95 border-b border-sky-100 sticky top-0 z-20 shrink-0">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-sparkles text-sm"></i>
+        </span>
+        <h1 id="appTitle" class="text-[14px] font-extrabold text-sky-950 truncate">랜덤 앙스타 트친 찾기</h1>
+      </div>
 
-<div id="app">
-  <header class="topbar" id="topbar">
-    <div class="brand">
-      <div class="logo"><svg class="i"><use href="#i-star"/></svg></div>
-      <h1 id="appTitle" data-i18n="appTitle"></h1>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="wsBadge" class="text-[10px] font-bold px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+          연결 중
+        </span>
+        <select id="langSelect" onchange="changeLanguage(this.value)" aria-label="Language" class="text-[16px] sm:text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-50 text-slate-700 border border-slate-200 focus:outline-none focus:border-sky-300">
+          <option value="ko">KR</option>
+          <option value="ja">JP</option>
+          <option value="en">EN</option>
+        </select>
+      </div>
     </div>
-    <div class="right">
-      <span class="conn"><span class="dot" id="connDot"></span><span id="connText"></span></span>
-      <select id="langSelect" class="lang" aria-label="Language">
-        <option value="ko">KR</option><option value="ja">JP</option><option value="en">EN</option><option value="zh">CN</option><option value="tw">TW</option><option value="th">TH</option><option value="id">ID</option>
-      </select>
+
+    <!-- 메인 모드 탭 -->
+    <div id="topModeTabs" class="max-w-lg mx-auto px-4 pb-2.5 flex gap-2">
+      <button type="button" id="tabRandomBtn" onclick="switchTopTab('random')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-500 text-white shadow-2xs">
+        <i class="fa-solid fa-shuffle mr-1"></i>
+        <span id="tabRandomLabel">1:1 랜덤 트친 찾기</span>
+      </button>
+      <button type="button" id="tabBoardBtn" onclick="switchTopTab('board')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-50 text-sky-800 border border-sky-100 hover:bg-sky-100/70">
+        <i class="fa-solid fa-rotate-left mr-1"></i>
+        <span id="tabBoardLabel">튕긴 트친 찾기</span>
+      </button>
     </div>
   </header>
 
-  <main>
-    <!-- 한도 잠금 -->
-    <section class="view" id="view-quota">
-      <div class="center">
-        <div class="bigicon warn"><svg class="i"><use href="#i-ban"/></svg></div>
-        <h2 data-i18n="quotaTitle"></h2>
-        <p class="sub" data-i18n="quotaDesc"></p>
-        <p class="sub" id="quotaReset" style="font-weight:800;color:var(--brand-dark)"></p>
+  <!-- 메인 컨테이너 -->
+  <main id="mainContainer" class="max-w-lg mx-auto w-full px-4 pt-4 pb-6 flex-1 flex flex-col min-h-0 space-y-3.5">
+
+    <!-- ================= 일일 한도 도달 잠금 화면 ================= -->
+    <section id="quotaLockView" class="hidden bg-white rounded-2xl p-6 border border-rose-200 soft-card text-center space-y-3 my-auto">
+      <div class="w-12 h-12 mx-auto rounded-full bg-rose-50 text-rose-500 flex items-center justify-center">
+        <i class="fa-solid fa-ban text-lg"></i>
       </div>
+      <h2 id="quotaLockHeading" class="text-sm font-extrabold text-sky-950">오늘 이용 한도에 도달했어요!</h2>
+      <p id="quotaLockDesc" class="text-xs text-slate-500 leading-relaxed">
+        일일 무료 요청 한도(100,000건)가 차서 잠시 접속을 막아 두었어요.<br />
+        한도가 초기화되면 다시 열릴게요!
+      </p>
     </section>
 
-    <!-- 로비 -->
-    <section class="view scroll" id="view-lobby">
-      <p class="sub hidden" id="transNote" style="text-align:center;margin:0"></p>
-      <div class="card stack">
-        <div class="row-between" style="align-items:flex-start">
-          <div>
-            <h2 data-i18n="lobbyTitle"></h2>
-            <p class="sub" data-i18n="lobbyHint"></p>
-          </div>
-          <span class="pill"><span class="dot"></span><span id="onlineText"></span></span>
-        </div>
-        <div class="nickbox"><span class="sub" style="margin:0" data-i18n="nickLabel"></span><b id="nickPreview"></b></div>
-        <div id="lobbyPicker" class="stack" style="gap:12px"></div>
-      </div>
+    <!-- ================= 1:1 랜덤 매칭 영역 ================= -->
+    <div id="randomModeWrapper" class="space-y-3.5 flex-1 flex flex-col min-h-0">
 
-      <div class="card stack">
-        <div>
-          <div class="label" data-i18n="langMatch"></div>
-          <div class="seg" id="segLang">
-            <button type="button" data-act="langMode" data-v="all"></button>
-            <button type="button" data-act="langMode" data-v="same"></button>
+      <!-- 로비 화면 -->
+      <section id="lobbyView" class="bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div class="space-y-1">
+            <h2 id="lobbyHeading" class="text-sm font-extrabold text-sky-950">유닛을 선택해 주세요 (선택 사항 · 최대 2개)</h2>
+            <p id="lobbySubheading" class="text-[11px] text-slate-500">
+              선택하지 않고 바로 시작하면 <span class="font-bold text-sky-700">「앙스타 P」</span>로 입장해요.
+            </p>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span id="onlineCountText" class="text-[11px] font-extrabold">현재 접속 중 0명</span>
           </div>
         </div>
-        <div>
-          <div class="label" data-i18n="unitMatch"></div>
-          <div class="seg" id="segUnit">
-            <button type="button" data-act="unitMode" data-v="all"></button>
-            <button type="button" data-act="unitMode" data-v="same_unit"></button>
-          </div>
-        </div>
-      </div>
 
-      <p class="sub" id="limitNote" style="text-align:center;margin:0"></p>
-      <p class="notice hidden" id="lobbyNotice"></p>
-      <div class="cta">
-        <button type="button" class="btn primary" style="width:100%" data-act="start">
-          <svg class="i"><use href="#i-shuffle"/></svg><span data-i18n="start"></span>
+        <div class="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span id="selectedUnitLabel" class="text-[11px] font-bold text-slate-500 shrink-0">대화방 닉네임</span>
+          <span id="unitPreview" class="text-xs font-extrabold text-sky-800 bg-white px-2.5 py-1 rounded-lg border border-sky-200/70 truncate">
+            앙스타 P
+          </span>
+        </div>
+
+        <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span id="matchLangLabel" class="text-[11px] font-bold text-slate-500 shrink-0">매칭 언어</span>
+          <div class="inline-flex rounded-lg bg-white p-0.5 border border-sky-100 shrink-0">
+            <button type="button" id="matchLangAllBtn" onclick="setMatchLangMode('all')" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white">
+              전체 (ALL)
+            </button>
+            <button type="button" id="matchLangSameBtn" onclick="setMatchLangMode('same')" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700">
+              같은 언어만 (KR)
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span id="matchUnitLabel" class="text-[11px] font-bold text-slate-500 shrink-0">유닛 매칭</span>
+          <div class="inline-flex rounded-lg bg-white p-0.5 border border-sky-100 shrink-0">
+            <button type="button" id="matchUnitAllBtn" onclick="setMatchUnitMode('all')" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white">
+              전체
+            </button>
+            <button type="button" id="matchUnitSameBtn" onclick="setMatchUnitMode('same_unit')" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700">
+              같은 유닛만
+            </button>
+          </div>
+        </div>
+
+        <div id="unitGrid" class="grid grid-cols-2 gap-2"></div>
+
+        <p id="lobbyNotice" class="hidden text-[11px] font-bold text-rose-500 text-center"></p>
+
+        <button type="button" id="startMatchBtn" onclick="startMatching()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer">
+          <i class="fa-solid fa-shuffle text-[11px]"></i>
+          <span id="startMatchLabel">랜덤 트친 찾기</span>
         </button>
-      </div>
-    </section>
+      </section>
 
-    <!-- 매칭 대기 -->
-    <section class="view" id="view-matching">
-      <div class="center">
-        <div class="radar"><i></i><i></i><i></i><b><svg class="i"><use href="#i-search"/></svg></b></div>
-        <h2 data-i18n="matchingTitle"></h2>
-        <p class="sub" data-i18n="matchingSub"></p>
-        <div class="tags" id="matchTags"></div>
-        <button type="button" class="btn ghost" style="margin-top:10px" data-act="cancelMatch" data-i18n="cancelMatch"></button>
-      </div>
-    </section>
+      <!-- 매칭 대기 화면 -->
+      <section id="matchingView" class="hidden bg-white rounded-2xl p-6 border border-sky-100 soft-card text-center space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-full bg-sky-100 text-sky-500 flex items-center justify-center matching-pulse">
+          <i class="fa-solid fa-magnifying-glass text-lg"></i>
+        </div>
+        <div class="space-y-1.5">
+          <p id="matchingMyUnit" class="text-xs font-extrabold text-sky-700"></p>
+          <p id="matchingLangInfo" class="text-[11px] font-bold text-slate-500"></p>
+          <p id="matchingUnitInfo" class="text-[11px] font-bold text-sky-600"></p>
+          <h2 id="matchingHeading" class="text-sm font-extrabold text-slate-800">매칭할 트친을 기다리는 중이에요...</h2>
+          <p id="matchingSubheading" class="text-[11px] text-slate-400">다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.</p>
+        </div>
+        <button type="button" id="cancelMatchBtn" onclick="cancelMatching()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs transition">
+          매칭 취소
+        </button>
+      </section>
 
-    <!-- 채팅 -->
-    <section class="view" id="view-chat">
-      <div class="chat-head">
-        <div class="who">
-          <b><span class="dot on" id="partnerDot"></span><span class="t" id="partnerName"></span></b>
-          <small id="myNickSub"></small>
+      <!-- 1:1 채팅방 화면 -->
+      <section id="chatView" class="hidden bg-white rounded-2xl border border-sky-100 soft-card flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-sky-100 bg-sky-50/70 flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="partnerStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <h2 id="partnerNickHeader" class="text-xs font-extrabold text-slate-800 truncate">상대방 P</h2>
+            </div>
+            <p id="myNickSubHeader" class="text-[10px] font-semibold text-sky-600 truncate mt-0.5"></p>
+          </div>
+          <button type="button" id="leaveRoomBtn" onclick="leaveChatRoom()" class="text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition shrink-0">
+            나가기
+          </button>
         </div>
-        <button type="button" class="btn soft-danger sm" data-act="leave" data-i18n="leave"></button>
-      </div>
-      <div id="msgs"></div>
-      <div class="typing hidden" id="typingBar"><span class="d"><i></i><i></i><i></i></span><span id="typingText"></span></div>
-      <div class="ended hidden" id="endedBar">
-        <span id="endedText"></span>
-        <div class="acts">
-          <button type="button" class="btn primary sm" data-act="rematch" data-i18n="rematch"></button>
-          <button type="button" class="btn ghost sm" data-act="toLobby" data-i18n="changeUnit"></button>
-        </div>
-      </div>
-      <form class="composer" id="chatForm" autocomplete="off">
-        <input type="text" id="chatInput" maxlength="300" autocomplete="off" />
-        <button type="submit" id="sendBtn" aria-label="send"><svg class="i"><use href="#i-send"/></svg></button>
-      </form>
-    </section>
 
-    <!-- 게시판 -->
-    <section class="view scroll" id="view-board">
-      <div class="card stack hidden" id="admCard">
-        <div class="admbox" id="admLogin">
-          <input type="password" id="admKey" autocomplete="off" />
-          <button type="button" class="btn primary sm" data-act="admLogin" id="admLoginBtn"></button>
+        <div id="chatMessages" class="flex-1 min-h-0 p-3.5 space-y-2.5 overflow-y-auto overscroll-contain bg-[#f8fbff]"></div>
+
+        <div id="typingIndicatorBar" class="hidden px-4 py-1.5 bg-[#f8fbff] border-t border-sky-100/70 flex items-center gap-1.5 shrink-0">
+          <span class="inline-flex items-center gap-0.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 0ms;"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 150ms;"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-bounce" style="animation-delay: 300ms;"></span>
+          </span>
+          <span id="typingIndicatorText" class="text-[11px] font-bold text-sky-600">상대방이 입력 중...</span>
         </div>
-        <div class="admbar hidden" id="admOn"><span id="admOnText"></span><button type="button" class="btn ghost sm" data-act="admLogout" id="admOutBtn"></button></div>
-        <p class="notice hidden" id="admNotice"></p>
-      </div>
-      <div class="card stack">
-        <div class="row-between" style="align-items:flex-start">
-          <div>
-            <h2 data-i18n="boardTitle"></h2>
-            <p class="sub" data-i18n="boardSub"></p>
+
+        <div id="chatEndedBar" class="hidden px-4 py-3 bg-sky-50 border-t border-sky-100 flex items-center justify-between gap-2 shrink-0">
+          <span id="chatEndedText" class="text-xs font-bold text-slate-600">대화가 종료되었어요.</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="rematchBtn" onclick="rematchNow()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition">
+              새 트친 찾기
+            </button>
+            <button type="button" id="changeUnitBtn" onclick="backToLobby()" class="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-800 text-xs font-bold transition">
+              유닛 변경
+            </button>
           </div>
         </div>
-        <div class="nickbox"><span class="sub" style="margin:0" data-i18n="authorLabel"></span><b id="boardNick"></b></div>
-        <div class="rule"><span>📌</span><span data-i18n="cpRule"></span></div>
-        <div id="boardPicker" class="stack" style="gap:12px"></div>
-        <form id="postForm" class="stack" style="gap:10px">
-          <div class="lrow" style="margin:0"><span data-i18n="postLangLabel"></span>
-            <select id="postLang" class="lang" aria-label="Post language"></select></div>
-          <textarea id="postInput" maxlength="250"></textarea>
-          <button type="button" class="cpcheck" id="cpToggle" data-act="cpToggle">
-            <span><b data-i18n="cpToggleT"></b><small data-i18n="cpToggleD"></small></span><span class="tg"></span>
+
+        <form id="chatInputForm" onsubmit="handleSendMessage(event)" class="p-2.5 border-t border-sky-100 bg-white flex items-center gap-2 shrink-0">
+          <input type="text" id="chatInput" maxlength="300" autocomplete="off" onfocus="scrollChatToBottomDelayed()" oninput="handleChatInputTyping()" placeholder="메시지를 입력하세요..." class="flex-1 min-w-0 border border-sky-100 rounded-xl px-3.5 py-2.5 text-[16px] sm:text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300" />
+          <button type="submit" id="sendMsgBtn" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition shrink-0">
+            전송
           </button>
-          <p class="notice hidden" id="boardNotice"></p>
-          <button type="submit" class="btn primary" id="postBtn" data-i18n="boardSubmit"></button>
+        </form>
+      </section>
+    </div>
+
+    <!-- ================= 튕긴 트친 찾기 영역 ================= -->
+    <section id="boardView" class="hidden space-y-3.5">
+      <!-- 글 작성 카드 -->
+      <div class="bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="space-y-0.5">
+            <h2 id="boardHeading" class="text-sm font-extrabold text-sky-950">튕긴 트친 찾기</h2>
+            <p id="boardSubheading" class="text-[11px] text-slate-500">채팅 중 튕겼거나 끊긴 상대를 찾고 댓글로 다시 이어져 보세요. (7일 후 자동 삭제)</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            <button type="button" id="adminAuthBtn" onclick="openAdminModal()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-extrabold transition inline-flex items-center gap-1 cursor-pointer">
+              <i class="fa-solid fa-key text-[10px]"></i>
+              <span id="adminAuthLabel">제작자 키</span>
+            </button>
+            <button type="button" id="boardRefreshBtn" onclick="refreshBoard()" class="px-2.5 py-1 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-[11px] font-extrabold transition inline-flex items-center gap-1 cursor-pointer">
+              <i id="boardRefreshIcon" class="fa-solid fa-rotate-right text-[10px]"></i>
+              <span id="boardRefreshLabel">새로고침</span>
+            </button>
+            <span id="boardCountBadge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-100">
+              0개 글
+            </span>
+          </div>
+        </div>
+
+        <!-- 선택된 유닛 기반 ~P 표시 -->
+        <div class="rounded-xl bg-sky-50/80 border border-sky-100 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span id="boardNickLabel" class="text-[11px] font-bold text-slate-500 shrink-0">작성자 표시</span>
+          <span id="boardNickPreview" class="text-xs font-extrabold text-sky-800 bg-white px-2.5 py-1 rounded-lg border border-sky-200/70 truncate">
+            앙스타 P
+          </span>
+        </div>
+
+        <!-- 내 유닛 선택 가로 바 (최대 2개) -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+          <span id="boardUnitSelectHint" class="text-[11px] font-extrabold text-slate-500 shrink-0">내 유닛 (최대 2개):</span>
+          <div id="boardUnitGrid" class="flex items-center gap-1.5"></div>
+        </div>
+
+        <form id="boardPostForm" onsubmit="handleCreateBoardPost(event)" class="space-y-2.5">
+          <textarea id="boardContentInput" rows="2" maxlength="250" placeholder="튕기기 직전 나눈 얘기나 찾고 싶은 상대 특징을 적어 주세요." class="w-full border border-sky-100 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300 resize-none"></textarea>
+
+          <p id="boardNotice" class="hidden text-[11px] font-bold text-rose-500"></p>
+
+          <div class="flex items-center justify-end">
+            <button type="submit" id="boardSubmitBtn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition cursor-pointer">
+              글 올리기
+            </button>
+          </div>
         </form>
       </div>
 
-      <div class="row-between">
-        <div class="label" style="margin:0" id="boardCount"></div>
-        <button type="button" class="iconbtn" data-act="refresh" id="refreshBtn"><svg class="i"><use href="#i-refresh"/></svg><span data-i18n="refresh"></span></button>
+      <!-- 유닛 필터 바 -->
+      <div class="bg-white rounded-2xl p-3 border border-sky-100 soft-card flex items-center gap-2 overflow-x-auto">
+        <span id="boardFilterLabel" class="text-[11px] font-extrabold text-slate-500 shrink-0">필터:</span>
+        <div id="boardFilterChips" class="flex items-center gap-1.5"></div>
       </div>
-      <div id="filterLang" class="chips row"></div>
-      <div id="filterChips" class="chips row"></div>
-      <div id="filterMembers" class="chips row hidden"></div>
-      <div class="cpbar hidden" id="cpBar"><span id="cpBarText"></span><button type="button" class="btn ghost sm" id="cpBarBtn" data-act="cpShow"></button></div>
-      <div id="myPosts" class="stack"></div>
-      <div id="allPosts" class="stack"></div>
+
+      <!-- 내 글 상단 고정 영역 -->
+      <div id="boardMyPostList" class="space-y-2.5"></div>
+
+      <!-- 전체/필터 게시글 + 댓글 목록 -->
+      <div id="boardPostList" class="space-y-2.5"></div>
     </section>
+
   </main>
 
-  <nav class="tabbar" id="tabbar">
-    <button type="button" data-act="tab" data-v="random"><svg class="i"><use href="#i-shuffle"/></svg><span data-i18n="tabRandom"></span></button>
-    <button type="button" data-act="tab" data-v="board"><svg class="i"><use href="#i-board"/></svg><span data-i18n="tabBoard"></span></button>
-  </nav>
-
-  <div class="toast" id="toast"></div>
-
-  <div class="overlay" id="cpWarn">
-    <div class="sheet">
-      <b data-i18n="cpWarnT"></b>
-      <p data-i18n="cpWarnB"></p>
-      <div class="btns">
-        <button type="button" class="btn ghost" data-act="cpWarnNo" data-i18n="cancel"></button>
-        <button type="button" class="btn primary" data-act="cpWarnYes" data-i18n="cpWarnYes"></button>
+  <!-- 제작자 키 비밀번호 입력 모달 -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 px-4 flex items-center justify-center">
+    <div class="bg-white rounded-2xl p-4 max-w-sm w-full border border-sky-100 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="adminModalTitle" class="text-sm font-extrabold text-sky-950">제작자 키 인증</h3>
+        <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 text-xs px-1.5 py-0.5 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p id="adminModalDesc" class="text-[11px] text-slate-500">
+        제작자 비밀번호를 입력하면 모든 게시글과 댓글을 삭제할 수 있는 권한이 켜져요.
+      </p>
+      <input type="password" id="adminKeyInput" placeholder="제작자 비밀번호 입력" class="w-full border border-sky-100 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300" />
+      <p id="adminModalError" class="hidden text-[11px] font-bold text-rose-500"></p>
+      <div class="flex items-center justify-end gap-1.5 pt-1">
+        <button type="button" id="adminLogoutBtn" onclick="clearAdminKey()" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition cursor-pointer">
+          권한 해제
+        </button>
+        <button type="button" onclick="closeAdminModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition cursor-pointer">
+          취소
+        </button>
+        <button type="button" id="adminConfirmBtn" onclick="submitAdminKey()" class="px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition cursor-pointer">
+          확인
+        </button>
       </div>
     </div>
   </div>
 
-  <div class="overlay" id="confirm">
-    <div class="sheet">
-      <div class="bigicon warn" style="margin:0 auto;width:52px;height:52px;font-size:22px"><svg class="i"><use href="#i-trash"/></svg></div>
-      <b id="confirmMsg"></b>
-      <div class="btns">
-        <button type="button" class="btn ghost" data-act="confirmNo" data-i18n="cancel"></button>
-        <button type="button" class="btn danger" data-act="confirmYes" data-i18n="del"></button>
+  <!-- 삭제 확인 모달 ("삭제 하시겠습니까?") -->
+  <div id="confirmDeleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 px-4 flex items-center justify-center">
+    <div class="bg-white rounded-2xl p-4 max-w-xs w-full border border-sky-100 shadow-xl space-y-3.5 text-center">
+      <div class="w-10 h-10 mx-auto rounded-full bg-rose-50 text-rose-500 flex items-center justify-center">
+        <i class="fa-solid fa-trash-can text-sm"></i>
+      </div>
+      <p id="confirmDeleteMessage" class="text-xs font-extrabold text-slate-800">삭제 하시겠습니까?</p>
+      <div class="flex items-center justify-center gap-2 pt-1">
+        <button type="button" onclick="closeConfirmDeleteModal()" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-extrabold transition cursor-pointer">
+          취소
+        </button>
+        <button type="button" id="confirmDeleteProceedBtn" onclick="proceedDeleteAction()" class="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold transition cursor-pointer">
+          삭제
+        </button>
       </div>
     </div>
   </div>
-</div>
 
-<script>
-(function () {
-"use strict";
+  <script>
+    var WORKER_BASE_URL = "https://chat-server.dlsgjk12.workers.dev";
+    var WORKER_WS_URL = "wss://chat-server.dlsgjk12.workers.dev/ws";
+    var OTHER_OPTION_KEY = "OTHER";
+    var QUOTA_LOCK_STORAGE_KEY = "enstar_daily_quota_locked";
 
-var WORKER_BASE_URL = "https://chat-server.dlsgjk12.workers.dev";
-var WORKER_WS_URL = "wss://chat-server.dlsgjk12.workers.dev/ws";
-var OTHER = "OTHER";
-var LOCK_KEY = "enstar_daily_quota_locked";
-var LOCK_MS = 10 * 60 * 1000;
-var MAX_ATTEMPTS = 8;          // 연속 실패 시 자동 재연결 중단 횟수
-var BOARD_STALE_MS = 60000;    // 게시판 재요청 최소 간격
-var R = [
-  ["fine",["에이치","와타루","토리","유즈루"]],
-  ["Trickstar",["호쿠토","스바루","마코토","마오"]],
-  ["유성대",["치아키","카나타","테토라","미도리","시노부"]],
-  ["ALKALOID",["히이로","아이라","마요이","타츠미"]],
-  ["Eden",["나기사","히요리","이바라","쥰"]],
-  ["Valkyrie",["슈","미카"]],
-  ["2wink",["히나타","유우타"]],
-  ["Crazy:B",["린네","HiMERU","코하쿠","니키"]],
-  ["UNDEAD",["레이","카오루","코가","아도니스"]],
-  ["Ra*bits",["나즈나","토모야","미츠루","하지메"]],
-  ["홍월",["케이토","쿠로","소마","이부키"]],
-  ["Knights",["레오","츠카사","이즈미","리츠","아라시"]],
-  ["Switch",["나츠메","츠무기","소라"]],
-  ["MaM",["마다라"]],
-  ["Special for Princess!",["에스","칸나","유메","라이카"]],
-  ["MELLOW DEAR US",["쥬이스","노조미","마슈","치토세"]],
-  ["J&A",["진","아키오미"]]
-];
-var UNITS = R.map(function(r){ return r[0]; });
-var ROSTER = {}; R.forEach(function(r){ ROSTER[r[0]] = r[1]; });
-var MAX_PICKS = 2;
-var ADMIN_SS = "enstar_admin_key";
-var CODE = { ko:"KR", ja:"JP", en:"EN", zh:"CN", tw:"TW", th:"TH", id:"ID" };
-var LOCALE = { ko:"ko", ja:"ja", en:"en", zh:"zh-CN", tw:"zh-TW", th:"th", id:"id" };
-var LANGS = ["ko","ja","en","zh","tw","th","id"];
+    var LOGO_UNITS = [
+      "fine", "Trickstar", "流星隊", "ALKALOID", "Eden", "Valkyrie",
+      "2wink", "Crazy:B", "UNDEAD", "Ra*bits", "紅月", "MELLOW DEAR US",
+      "Knights", "Switch", "MaM", "Special for Princess!", "Jin & Akiomi",
+      OTHER_OPTION_KEY
+    ];
 
-var I18N = {
-  ko: {
-    appTitle:"랜덤 앙스타 트친 찾기", connOpen:"연결됨", connConnecting:"연결 중", connReconnecting:"재연결 중",
-    tabRandom:"랜덤 매칭", tabBoard:"튕긴 트친",
-    online:function(n){return "접속 중 "+n+"명";},
-    lobbyTitle:"유닛을 골라 주세요", lobbyHint:"선택 사항 · 최대 2개. 고르지 않으면 「앙스타 P」로 입장해요.",
-    nickLabel:"대화방 닉네임", defaultNick:"앙스타 P",
-    langMatch:"매칭 언어", langAll:"전체", langSame:function(c){return "같은 언어만 ("+c+")";},
-    unitMatch:"유닛 매칭", unitAll:"전체", unitSame:"같은 유닛만",
-    needUnit:"같은 유닛만 매칭하려면 유닛을 1개 이상 선택해 주세요.",
-    start:"랜덤 트친 찾기",
-    noServer:"서버에 연결하는 중이에요. 잠시 후 다시 시도해 주세요.",
-    rtError:"서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.",
-    sendFailed:"상대방과 연결이 불안정해 메시지가 전달되지 않았어요.",
-    quotaTitle:"오늘 이용 한도에 도달했어요!", quotaDesc:"일일 무료 요청 한도가 차서 잠시 접속을 막아 두었어요. 잠시 뒤 자동으로 다시 열려요.",
-    matchingTitle:"매칭할 트친을 기다리는 중이에요…", matchingSub:"다른 접속자가 매칭을 시작하면 바로 연결돼요.",
-    scopeLangAll:"언어: 전체", scopeLangSame:function(c){return "언어: "+c+"만";}, scopeUnitAll:"유닛: 전체", scopeUnitSame:"유닛: 겹칠 때만",
-    cancelMatch:"매칭 취소", partnerDefault:"상대방 P", myNickPrefix:"내 닉네임: ", leave:"나가기",
-    connectedSuffix:"님과 연결되었어요!", rejoined:"연결이 복구되어 기존 대화방에 다시 합류했어요.",
-    tip:"답장이 없거나 불편한 대화가 이어지면 언제든 나가기를 눌러 새 상대를 찾아보세요.",
-    typing:"상대방이 입력 중…", partnerLeft:"상대방이 대화방을 나갔거나 연결이 끊겼어요.", ended:"대화가 종료되었어요.",
-    rematch:"새 트친 찾기", changeUnit:"유닛 변경", placeholder:"메시지를 입력하세요", me:" (나)",
-    boardTitle:"튕긴 트친 찾기", boardSub:"채팅 중 튕겼거나 끊긴 상대를 찾고 댓글로 다시 이어져 보세요. 글은 7일 뒤 자동 삭제돼요.",
-    refresh:"새로고침", authorLabel:"작성자 표시", myUnits:"내 최애", pickPh:"아직 고르지 않았어요", unitsLabel:"유닛에서 고르기", openHint:"누르면 멤버가 펼쳐져요", unitAllChip:function(u){return u+" 전체";}, memberHint:"멤버를 눌러 선택", maxNote:function(a){return a;},
-    cpRule:"이 게시판은 튕긴 상대를 찾는 용도예요. CP·커플링 이야기는 아래 태그를 꼭 켜 주세요. 태그 없이 올리면 관리자가 지울 수 있어요.", cpToggleT:"CP / 커플링 관련 글이에요", cpToggleD:"켜면 기본으로 숨겨지고, 보기를 허용한 사람에게만 보여요.", cpBadge:"CP", postLangLabel:"글 언어", transNote:"", limitNote:function(x){return "무료 서버로 운영돼서 하루 이용 한도가 있어요. 한도에 닿으면 접속이 잠시 막히고, 매일 "+x+"에 다시 열려요.";}, quotaReset:function(x){return "매일 "+x+"에 다시 열려요.";},
-    cpHidden:function(n){return "CP 글 "+n+"개가 숨겨져 있어요";}, cpShowing:function(n){return "CP 글 "+n+"개를 보는 중이에요";}, cpShowBtn:"CP 글 보기", cpHideBtn:"다시 숨기기",
-    cpWarnT:"CP 글을 볼까요?", cpWarnB:"CP·커플링 글에는 취향이 갈리는 내용이 있어요. 보기를 켠 뒤에도 싸움을 부르는 댓글은 지워질 수 있어요. (언제든 다시 숨길 수 있어요)", cpWarnYes:"확인하고 보기",
-    admKeyPh:"관리자 키", admLoginBtn:"관리자 모드", admOnText:"관리자 모드 · 모든 글/댓글을 삭제할 수 있어요", admOut:"끄기", admBad:"키가 맞지 않아요.", admLocked:"시도가 너무 많아요. 10분 뒤에 다시 해 주세요.", admDelConfirm:"관리자 권한으로 삭제할까요?", admOk:"관리자 모드가 켜졌어요.",
-    boardCount:function(n){return n+"개 글";}, boardPh:"튕기기 직전 나눈 얘기나 찾고 싶은 상대 특징을 적어 주세요.", boardSubmit:"글 올리기",
-    all:"전체", pinned:"내 글", boardEmpty:"아직 올라온 글이 없어요. 첫 글을 남겨 보세요!",
-    del:"삭제", confirmDel:"삭제하시겠습니까?", cancel:"취소", needContent:"내용을 입력해 주세요.",
-    commentPh:"댓글을 입력하세요", commentSubmit:"등록", commentCount:function(n){return "댓글 "+n+"개";},
-    expand:function(n){return "댓글 "+n+"개 모두 보기";}, collapse:"댓글 접기", noComment:"아직 댓글이 없어요.",
-    other:"그 외", justNow:"방금", gaveUp:"연결이 계속 실패해서 잠시 멈췄어요. 「랜덤 트친 찾기」를 누르거나 새로고침해 주세요."
-  },
-  ja: {
-    appTitle:"ランダムあんスタP友達探し", connOpen:"接続済み", connConnecting:"接続中", connReconnecting:"再接続中",
-    tabRandom:"ランダム", tabBoard:"再接続P探し",
-    online:function(n){return "オンライン "+n+"人";},
-    lobbyTitle:"ユニットを選んでください", lobbyHint:"任意・最大2つ。選ばない場合は「あんスタ P」で入室します。",
-    nickLabel:"トークルーム表示名", defaultNick:"あんスタ P",
-    langMatch:"マッチング言語", langAll:"すべて", langSame:function(c){return "同じ言語のみ ("+c+")";},
-    unitMatch:"ユニット一致", unitAll:"すべて", unitSame:"同じユニットのみ",
-    needUnit:"同じユニット限定にするには、ユニットを1つ以上選択してください。",
-    start:"ランダムP友達探し",
-    noServer:"サーバーに接続中です。しばらくしてからもう一度お試しください。",
-    rtError:"接続が不安定です。しばらくしてからもう一度お試しください。",
-    sendFailed:"相手との接続が不安定でメッセージが届きませんでした。",
-    quotaTitle:"本日の利用上限に達しました！", quotaDesc:"1日の無料リクエスト上限に達したため、一時的にアクセスを停止しています。しばらくすると自動で再開します。",
-    matchingTitle:"マッチング相手を待っています…", matchingSub:"他のユーザーがマッチングを開始するとすぐ接続されます。",
-    scopeLangAll:"言語: すべて", scopeLangSame:function(c){return "言語: "+c+"のみ";}, scopeUnitAll:"ユニット: すべて", scopeUnitSame:"ユニット: 一致時のみ",
-    cancelMatch:"キャンセル", partnerDefault:"相手 P", myNickPrefix:"自分の表示名: ", leave:"退室",
-    connectedSuffix:"さんとつながりました！", rejoined:"接続が復帰し、元のトークルームに戻りました。",
-    tip:"返信が来ない場合や不快なメッセージがあった場合は、いつでも退室して新しい相手を探せます。",
-    typing:"相手が入力中…", partnerLeft:"相手がトークルームから退出したか、接続が切れました。", ended:"トークが終了しました。",
-    rematch:"新しい相手を探す", changeUnit:"ユニット変更", placeholder:"メッセージを入力", me:" (自分)",
-    boardTitle:"再接続P探し", boardSub:"通信切れや退出で離れた相手を探して、コメントでつなぎ直しましょう。投稿は7日後に自動削除されます。",
-    refresh:"更新", authorLabel:"表示名", myUnits:"推し", pickPh:"まだ選んでいません", unitsLabel:"ユニットから選ぶ", openHint:"タップでメンバー表示", unitAllChip:function(u){return u+" 全体";}, memberHint:"メンバーをタップして選択", maxNote:function(a){return a;},
-    cpRule:"この掲示板は切れた相手を探すためのものです。CP・カップリングの話は下のタグを必ずオンにしてください。タグなしの投稿は管理者が削除する場合があります。", cpToggleT:"CP / カップリング関連の投稿です", cpToggleD:"オンにすると既定で非表示になり、表示を許可した人にだけ見えます。", cpBadge:"CP", postLangLabel:"投稿の言語", transNote:"翻訳ツールを使っているため、不自然な表現があるかもしれません。", limitNote:function(x){return "無料サーバーで運営しているため、1日の利用上限があります。上限に達すると一時的に接続できなくなり、毎日 "+x+" に再開します。";}, quotaReset:function(x){return "毎日 "+x+" に再開します。";},
-    cpHidden:function(n){return "CP投稿が"+n+"件非表示です";}, cpShowing:function(n){return "CP投稿"+n+"件を表示中";}, cpShowBtn:"CP投稿を見る", cpHideBtn:"再び隠す",
-    cpWarnT:"CP投稿を表示しますか？", cpWarnB:"CP・カップリング投稿には好みが分かれる内容があります。表示後も争いを招くコメントは削除されることがあります。（いつでも非表示に戻せます）", cpWarnYes:"確認して表示",
-    admKeyPh:"管理者キー", admLoginBtn:"管理者モード", admOnText:"管理者モード · すべての投稿/コメントを削除できます", admOut:"オフ", admBad:"キーが正しくありません。", admLocked:"試行回数が多すぎます。10分後にもう一度お試しください。", admDelConfirm:"管理者権限で削除しますか？", admOk:"管理者モードをオンにしました。",
-    boardCount:function(n){return n+"件";}, boardPh:"切れる直前の話題や探している相手の特徴を書いてください。", boardSubmit:"投稿する",
-    all:"すべて", pinned:"自分の投稿", boardEmpty:"まだ投稿がありません。最初の投稿を書いてみましょう！",
-    del:"削除", confirmDel:"削除しますか？", cancel:"キャンセル", needContent:"内容を入力してください。",
-    commentPh:"コメントを入力", commentSubmit:"送信", commentCount:function(n){return "コメント "+n+"件";},
-    expand:function(n){return "コメント "+n+"件をすべて表示";}, collapse:"コメントを閉じる", noComment:"まだコメントはありません。",
-    other:"その他", justNow:"たった今", gaveUp:"接続に失敗が続いたため一時停止しました。「ランダムP友達探し」を押すか、再読み込みしてください。"
-  },
-  en: {
-    appTitle:"Random Enstars P Finder", connOpen:"Online", connConnecting:"Connecting", connReconnecting:"Reconnecting",
-    tabRandom:"Random", tabBoard:"Reconnect",
-    online:function(n){return n+" online";},
-    lobbyTitle:"Pick your units", lobbyHint:"Optional · max 2. Skip to enter as \"Enstars P\".",
-    nickLabel:"Room nickname", defaultNick:"Enstars P",
-    langMatch:"Match language", langAll:"All", langSame:function(c){return "Same only ("+c+")";},
-    unitMatch:"Unit match", unitAll:"All", unitSame:"Same unit only",
-    needUnit:"Select at least 1 unit to use Same Unit Only matching.",
-    start:"Find Random P",
-    noServer:"Connecting to server. Please try again in a moment.",
-    rtError:"Connection lost. Please try again in a moment.",
-    sendFailed:"Message could not be delivered because your partner's connection is unstable.",
-    quotaTitle:"Daily usage limit reached!", quotaDesc:"Access is paused because the daily free request limit was reached. It will reopen automatically soon.",
-    matchingTitle:"Waiting for a P to match…", matchingSub:"You'll connect as soon as another user starts matching.",
-    scopeLangAll:"Language: all", scopeLangSame:function(c){return "Language: "+c+" only";}, scopeUnitAll:"Units: all", scopeUnitSame:"Units: shared only",
-    cancelMatch:"Cancel", partnerDefault:"Partner P", myNickPrefix:"My name: ", leave:"Leave",
-    connectedSuffix:" connected!", rejoined:"Reconnected to your active chat room.",
-    tip:"If there is no reply or you feel uncomfortable, tap Leave anytime to find another P.",
-    typing:"Partner is typing…", partnerLeft:"Your partner left the room or lost connection.", ended:"Chat ended.",
-    rematch:"Find New P", changeUnit:"Change Unit", placeholder:"Type a message", me:" (You)",
-    boardTitle:"Reconnect P Finder", boardSub:"Find a P you got disconnected from and reply in comments to reconnect. Posts are deleted after 7 days.",
-    refresh:"Refresh", authorLabel:"Display name", myUnits:"My favorites", pickPh:"Nothing picked yet", unitsLabel:"Pick from units", openHint:"Tap to show members", unitAllChip:function(u){return "All of "+u;}, memberHint:"Tap members to select", maxNote:function(a){return a;},
-    cpRule:"This board is for finding someone you got disconnected from. Please turn on the tag below for CP / shipping talk. Posts without the tag may be removed by the admin.", cpToggleT:"This post is about CP / shipping", cpToggleD:"Hidden by default; only shown to people who choose to view it.", cpBadge:"CP", postLangLabel:"Post language", transNote:"Translated with a translation tool, so some wording may sound awkward.", limitNote:function(x){return "This runs on a free server with a daily usage limit. If it's reached, access pauses and reopens every day at "+x+".";}, quotaReset:function(x){return "Reopens every day at "+x+".";},
-    cpHidden:function(n){return n+" CP post(s) hidden";}, cpShowing:function(n){return "Showing "+n+" CP post(s)";}, cpShowBtn:"Show CP posts", cpHideBtn:"Hide again",
-    cpWarnT:"Show CP posts?", cpWarnB:"CP / shipping posts can contain content people disagree on. Comments that start fights may still be removed. (You can hide them again anytime.)", cpWarnYes:"Confirm and show",
-    admKeyPh:"Admin key", admLoginBtn:"Admin mode", admOnText:"Admin mode · you can delete any post/comment", admOut:"Turn off", admBad:"Wrong key.", admLocked:"Too many attempts. Try again in 10 minutes.", admDelConfirm:"Delete as admin?", admOk:"Admin mode is on.",
-    boardCount:function(n){return n+" posts";}, boardPh:"Share what you were talking about before disconnecting.", boardSubmit:"Post",
-    all:"All", pinned:"My post", boardEmpty:"No posts yet. Be the first to leave a note!",
-    del:"Delete", confirmDel:"Are you sure you want to delete?", cancel:"Cancel", needContent:"Please enter a message.",
-    commentPh:"Write a comment", commentSubmit:"Post", commentCount:function(n){return n+" comments";},
-    expand:function(n){return "Show all "+n+" comments";}, collapse:"Collapse comments", noComment:"No comments yet.",
-    other:"Other", justNow:"just now", gaveUp:"Connection kept failing, so retries paused. Tap Find Random P or reload the page."
-  },
-  zh: {
-    appTitle:"随机偶像梦幻祭 P 搭档", connOpen:"已连接", connConnecting:"连接中", connReconnecting:"重新连接中",
-    tabRandom:"随机匹配", tabBoard:"失联找人",
-    online:function(n){return n+" 人在线";},
-    lobbyTitle:"请选择团体", lobbyHint:"可选 · 最多2个。不选则以「偶像梦幻祭 P」进入。",
-    nickLabel:"聊天室昵称", defaultNick:"偶像梦幻祭 P",
-    langMatch:"匹配语言", langAll:"全部", langSame:function(c){return "仅相同语言 ("+c+")";},
-    unitMatch:"团体匹配", unitAll:"全部", unitSame:"仅相同团体",
-    needUnit:"要仅匹配相同团体，请至少选择1个团体。",
-    start:"随机找 P 友",
-    noServer:"正在连接服务器，请稍后再试。",
-    rtError:"服务器连接不稳定，请稍后再试。",
-    sendFailed:"对方连接不稳定，消息未能送达。",
-    quotaTitle:"今日使用次数已达上限！", quotaDesc:"由于每日免费请求次数已满，暂时停止访问。稍后将自动重新开放。",
-    matchingTitle:"正在等待匹配的 P 友…", matchingSub:"其他用户开始匹配后会立即连接。",
-    scopeLangAll:"语言：全部", scopeLangSame:function(c){return "语言：仅"+c;}, scopeUnitAll:"团体：全部", scopeUnitSame:"团体：仅重合时",
-    cancelMatch:"取消匹配", partnerDefault:"对方 P", myNickPrefix:"我的昵称：", leave:"离开",
-    connectedSuffix:" 已连接！", rejoined:"连接已恢复，已重新加入原聊天室。",
-    tip:"如果对方没有回复或感到不适，随时可以点击离开，寻找新的对象。",
-    typing:"对方正在输入…", partnerLeft:"对方已离开聊天室或连接中断。", ended:"聊天已结束。",
-    rematch:"找新 P 友", changeUnit:"更改团体", placeholder:"输入消息", me:"（我）",
-    boardTitle:"失联 P 友寻找", boardSub:"寻找聊天中断线的对象，并通过评论重新联系。帖子7天后自动删除。",
-    refresh:"刷新", authorLabel:"显示名称", myUnits:"我的推", pickPh:"尚未选择", unitsLabel:"从团体中选择", openHint:"点击展开成员", unitAllChip:function(u){return u+" 全体";}, memberHint:"点击成员进行选择", maxNote:function(a){return a;},
-    cpRule:"本版块用于寻找断线的对象。CP/配对相关内容请务必打开下方标签。未加标签的帖子可能被管理员删除。", cpToggleT:"这是与 CP / 配对相关的帖子", cpToggleD:"开启后默认隐藏，仅对选择查看的人显示。", cpBadge:"CP", postLangLabel:"帖子语言", transNote:"本页面使用翻译工具翻译，可能有不自然的表达。", limitNote:function(x){return "本站使用免费服务器运行，每天有使用次数上限。达到上限后会暂时无法连接，每天 "+x+" 重新开放。";}, quotaReset:function(x){return "每天 "+x+" 重新开放。";},
-    cpHidden:function(n){return "已隐藏 "+n+" 条 CP 帖子";}, cpShowing:function(n){return "正在查看 "+n+" 条 CP 帖子";}, cpShowBtn:"查看 CP 帖子", cpHideBtn:"重新隐藏",
-    cpWarnT:"要查看 CP 帖子吗？", cpWarnB:"CP/配对帖子中可能含有因喜好而产生分歧的内容。开启查看后，引发争吵的评论仍可能被删除。（可随时重新隐藏）", cpWarnYes:"确认并查看",
-    admKeyPh:"管理员密钥", admLoginBtn:"管理员模式", admOnText:"管理员模式 · 可删除所有帖子/评论", admOut:"关闭", admBad:"密钥不正确。", admLocked:"尝试次数过多，请10分钟后再试。", admDelConfirm:"以管理员权限删除吗？", admOk:"管理员模式已开启。",
-    boardCount:function(n){return n+" 条帖子";}, boardPh:"请写下断线前聊过的内容或想找的对象的特征。", boardSubmit:"发布",
-    all:"全部", pinned:"我的帖子", boardEmpty:"还没有帖子。来发第一条吧！",
-    del:"删除", confirmDel:"确定要删除吗？", cancel:"取消", needContent:"请输入内容。",
-    commentPh:"输入评论", commentSubmit:"发送", commentCount:function(n){return "评论 "+n+" 条";},
-    expand:function(n){return "查看全部 "+n+" 条评论";}, collapse:"收起评论", noComment:"还没有评论。",
-    other:"其他", justNow:"刚刚", gaveUp:"连接持续失败，已暂停重试。请点击「随机找 P 友」或刷新页面。"
-  },
-  tw: {
-    appTitle:"隨機偶像夢幻祭 P 夥伴", connOpen:"已連線", connConnecting:"連線中", connReconnecting:"重新連線中",
-    tabRandom:"隨機配對", tabBoard:"失聯找人",
-    online:function(n){return n+" 人在線";},
-    lobbyTitle:"請選擇團體", lobbyHint:"可選 · 最多2個。不選則以「偶像夢幻祭 P」進入。",
-    nickLabel:"聊天室暱稱", defaultNick:"偶像夢幻祭 P",
-    langMatch:"配對語言", langAll:"全部", langSame:function(c){return "僅相同語言 ("+c+")";},
-    unitMatch:"團體配對", unitAll:"全部", unitSame:"僅相同團體",
-    needUnit:"若要僅配對相同團體，請至少選擇1個團體。",
-    start:"隨機找 P 友",
-    noServer:"正在連線伺服器，請稍後再試。",
-    rtError:"伺服器連線不穩定，請稍後再試。",
-    sendFailed:"對方連線不穩定，訊息未能送達。",
-    quotaTitle:"今日使用次數已達上限！", quotaDesc:"由於每日免費請求次數已滿，暫時停止存取。稍後將自動重新開放。",
-    matchingTitle:"正在等待配對的 P 友…", matchingSub:"其他使用者開始配對後會立即連線。",
-    scopeLangAll:"語言：全部", scopeLangSame:function(c){return "語言：僅"+c;}, scopeUnitAll:"團體：全部", scopeUnitSame:"團體：僅重合時",
-    cancelMatch:"取消配對", partnerDefault:"對方 P", myNickPrefix:"我的暱稱：", leave:"離開",
-    connectedSuffix:" 已連線！", rejoined:"連線已恢復，已重新加入原聊天室。",
-    tip:"如果對方沒有回覆或感到不適，隨時可以點擊離開，尋找新的對象。",
-    typing:"對方正在輸入…", partnerLeft:"對方已離開聊天室或連線中斷。", ended:"聊天已結束。",
-    rematch:"找新 P 友", changeUnit:"更改團體", placeholder:"輸入訊息", me:"（我）",
-    boardTitle:"失聯 P 友尋找", boardSub:"尋找聊天中斷線的對象，並透過留言重新聯繫。貼文7天後自動刪除。",
-    refresh:"重新整理", authorLabel:"顯示名稱", myUnits:"我的推", pickPh:"尚未選擇", unitsLabel:"從團體中選擇", openHint:"點擊展開成員", unitAllChip:function(u){return u+" 全體";}, memberHint:"點擊成員進行選擇", maxNote:function(a){return a;},
-    cpRule:"本版用於尋找斷線的對象。CP/配對相關內容請務必開啟下方標籤。未加標籤的貼文可能被管理員刪除。", cpToggleT:"這是與 CP / 配對相關的貼文", cpToggleD:"開啟後預設隱藏，僅對選擇檢視的人顯示。", cpBadge:"CP", postLangLabel:"貼文語言", transNote:"本頁面使用翻譯工具翻譯，可能有不自然的表達。", limitNote:function(x){return "本站使用免費伺服器運行，每天有使用次數上限。達到上限後會暫時無法連線，每天 "+x+" 重新開放。";}, quotaReset:function(x){return "每天 "+x+" 重新開放。";},
-    cpHidden:function(n){return "已隱藏 "+n+" 則 CP 貼文";}, cpShowing:function(n){return "正在檢視 "+n+" 則 CP 貼文";}, cpShowBtn:"檢視 CP 貼文", cpHideBtn:"重新隱藏",
-    cpWarnT:"要檢視 CP 貼文嗎？", cpWarnB:"CP/配對貼文中可能含有因喜好而產生分歧的內容。開啟檢視後，引發爭吵的留言仍可能被刪除。（可隨時重新隱藏）", cpWarnYes:"確認並檢視",
-    admKeyPh:"管理員金鑰", admLoginBtn:"管理員模式", admOnText:"管理員模式 · 可刪除所有貼文/留言", admOut:"關閉", admBad:"金鑰不正確。", admLocked:"嘗試次數過多，請10分鐘後再試。", admDelConfirm:"以管理員權限刪除嗎？", admOk:"管理員模式已開啟。",
-    boardCount:function(n){return n+" 則貼文";}, boardPh:"請寫下斷線前聊過的內容或想找的對象的特徵。", boardSubmit:"發佈",
-    all:"全部", pinned:"我的貼文", boardEmpty:"還沒有貼文。來發第一則吧！",
-    del:"刪除", confirmDel:"確定要刪除嗎？", cancel:"取消", needContent:"請輸入內容。",
-    commentPh:"輸入留言", commentSubmit:"送出", commentCount:function(n){return "留言 "+n+" 則";},
-    expand:function(n){return "查看全部 "+n+" 則留言";}, collapse:"收合留言", noComment:"還沒有留言。",
-    other:"其他", justNow:"剛剛", gaveUp:"連線持續失敗，已暫停重試。請點擊「隨機找 P 友」或重新整理頁面。"
-  },
-  th: {
-    appTitle:"สุ่มหาเพื่อน P Enstars", connOpen:"เชื่อมต่อแล้ว", connConnecting:"กำลังเชื่อมต่อ", connReconnecting:"กำลังเชื่อมต่อใหม่",
-    tabRandom:"สุ่มจับคู่", tabBoard:"ตามหาคนที่หลุด",
-    online:function(n){return "ออนไลน์ "+n+" คน";},
-    lobbyTitle:"เลือกยูนิต", lobbyHint:"ไม่บังคับ · สูงสุด 2 ยูนิต ถ้าไม่เลือกจะเข้าเป็น「Enstars P」",
-    nickLabel:"ชื่อในห้องแชท", defaultNick:"Enstars P",
-    langMatch:"ภาษาที่จับคู่", langAll:"ทั้งหมด", langSame:function(c){return "เฉพาะภาษาเดียวกัน ("+c+")";},
-    unitMatch:"จับคู่ตามยูนิต", unitAll:"ทั้งหมด", unitSame:"เฉพาะยูนิตเดียวกัน",
-    needUnit:"หากต้องการจับคู่เฉพาะยูนิตเดียวกัน กรุณาเลือกอย่างน้อย 1 ยูนิต",
-    start:"สุ่มหาเพื่อน P",
-    noServer:"กำลังเชื่อมต่อเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้งในอีกสักครู่",
-    rtError:"การเชื่อมต่อไม่เสถียร กรุณาลองใหม่อีกครั้งในอีกสักครู่",
-    sendFailed:"ส่งข้อความไม่สำเร็จเพราะการเชื่อมต่อของอีกฝ่ายไม่เสถียร",
-    quotaTitle:"ถึงขีดจำกัดการใช้งานของวันนี้แล้ว!", quotaDesc:"ปิดการเข้าใช้ชั่วคราวเพราะโควตาคำขอฟรีรายวันเต็ม จะเปิดให้ใช้ใหม่อัตโนมัติในอีกไม่นาน",
-    matchingTitle:"กำลังรอ P ที่จะจับคู่…", matchingSub:"เมื่อมีผู้ใช้คนอื่นเริ่มจับคู่ จะเชื่อมต่อทันที",
-    scopeLangAll:"ภาษา: ทั้งหมด", scopeLangSame:function(c){return "ภาษา: เฉพาะ "+c;}, scopeUnitAll:"ยูนิต: ทั้งหมด", scopeUnitSame:"ยูนิต: เฉพาะที่ตรงกัน",
-    cancelMatch:"ยกเลิกการจับคู่", partnerDefault:"P ของอีกฝ่าย", myNickPrefix:"ชื่อของฉัน: ", leave:"ออก",
-    connectedSuffix:" เชื่อมต่อแล้ว!", rejoined:"กู้การเชื่อมต่อแล้ว กลับเข้าห้องแชทเดิมเรียบร้อย",
-    tip:"ถ้าไม่มีการตอบกลับหรือรู้สึกไม่สบายใจ กดออกได้ทุกเมื่อเพื่อหาคนใหม่",
-    typing:"อีกฝ่ายกำลังพิมพ์…", partnerLeft:"อีกฝ่ายออกจากห้องหรือการเชื่อมต่อขาด", ended:"จบการสนทนาแล้ว",
-    rematch:"หา P คนใหม่", changeUnit:"เปลี่ยนยูนิต", placeholder:"พิมพ์ข้อความ", me:" (ฉัน)",
-    boardTitle:"ตามหา P ที่หลุดไป", boardSub:"ตามหาคนที่คุยกันแล้วหลุด แล้วตอบในคอมเมนต์เพื่อกลับมาคุยกันอีกครั้ง โพสต์จะถูกลบอัตโนมัติหลัง 7 วัน",
-    refresh:"รีเฟรช", authorLabel:"ชื่อที่แสดง", myUnits:"ผู้ที่ฉันชอบ", pickPh:"ยังไม่ได้เลือก", unitsLabel:"เลือกจากยูนิต", openHint:"แตะเพื่อดูสมาชิก", unitAllChip:function(u){return "ทั้งยูนิต "+u;}, memberHint:"แตะสมาชิกเพื่อเลือก", maxNote:function(a){return a;},
-    cpRule:"บอร์ดนี้ใช้สำหรับตามหาคนที่คุยกันแล้วหลุด หากเป็นเรื่อง CP / คัปปลิ้ง โปรดเปิดแท็กด้านล่าง โพสต์ที่ไม่ติดแท็กอาจถูกแอดมินลบ", cpToggleT:"โพสต์นี้เกี่ยวกับ CP / คัปปลิ้ง", cpToggleD:"เมื่อเปิดจะซ่อนไว้ตามค่าเริ่มต้น และแสดงเฉพาะผู้ที่เลือกดู", cpBadge:"CP", postLangLabel:"ภาษาของโพสต์", transNote:"แปลด้วยเครื่องมือแปลภาษา อาจมีสำนวนที่ไม่เป็นธรรมชาติ", limitNote:function(x){return "เว็บนี้ใช้เซิร์ฟเวอร์ฟรี จึงมีขีดจำกัดการใช้งานต่อวัน เมื่อถึงขีดจำกัดจะเข้าใช้งานไม่ได้ชั่วคราว และเปิดใหม่ทุกวันเวลา "+x;}, quotaReset:function(x){return "เปิดใหม่ทุกวันเวลา "+x;},
-    cpHidden:function(n){return "ซ่อนโพสต์ CP ไว้ "+n+" โพสต์";}, cpShowing:function(n){return "กำลังดูโพสต์ CP "+n+" โพสต์";}, cpShowBtn:"ดูโพสต์ CP", cpHideBtn:"ซ่อนอีกครั้ง",
-    cpWarnT:"ต้องการดูโพสต์ CP ไหม?", cpWarnB:"โพสต์ CP / คัปปลิ้งอาจมีเนื้อหาที่แต่ละคนชอบไม่เหมือนกัน แม้เปิดดูแล้ว คอมเมนต์ที่ก่อให้เกิดการทะเลาะอาจถูกลบ (ซ่อนอีกครั้งได้ทุกเมื่อ)", cpWarnYes:"ยืนยันและดู",
-    admKeyPh:"คีย์แอดมิน", admLoginBtn:"โหมดแอดมิน", admOnText:"โหมดแอดมิน · ลบโพสต์/คอมเมนต์ได้ทั้งหมด", admOut:"ปิด", admBad:"คีย์ไม่ถูกต้อง", admLocked:"ลองหลายครั้งเกินไป กรุณาลองใหม่ใน 10 นาที", admDelConfirm:"ลบด้วยสิทธิ์แอดมินไหม?", admOk:"เปิดโหมดแอดมินแล้ว",
-    boardCount:function(n){return n+" โพสต์";}, boardPh:"เขียนเรื่องที่คุยกันก่อนหลุด หรือลักษณะของคนที่ต้องการตามหา", boardSubmit:"โพสต์",
-    all:"ทั้งหมด", pinned:"โพสต์ของฉัน", boardEmpty:"ยังไม่มีโพสต์ มาเป็นคนแรกที่โพสต์กันเถอะ!",
-    del:"ลบ", confirmDel:"ต้องการลบหรือไม่?", cancel:"ยกเลิก", needContent:"กรุณาพิมพ์ข้อความ",
-    commentPh:"เขียนคอมเมนต์", commentSubmit:"ส่ง", commentCount:function(n){return n+" คอมเมนต์";},
-    expand:function(n){return "ดูคอมเมนต์ทั้งหมด "+n+" รายการ";}, collapse:"ย่อคอมเมนต์", noComment:"ยังไม่มีคอมเมนต์",
-    other:"อื่น ๆ", justNow:"เมื่อสักครู่", gaveUp:"การเชื่อมต่อล้มเหลวต่อเนื่อง จึงหยุดลองใหม่ชั่วคราว กด「สุ่มหาเพื่อน P」หรือรีเฟรชหน้านี้"
-  },
-  id: {
-    appTitle:"Cari P Enstars Acak", connOpen:"Terhubung", connConnecting:"Menghubungkan", connReconnecting:"Menghubungkan ulang",
-    tabRandom:"Acak", tabBoard:"Cari yang Putus",
-    online:function(n){return n+" online";},
-    lobbyTitle:"Pilih unit", lobbyHint:"Opsional · maks. 2. Jika tidak memilih, kamu masuk sebagai「Enstars P」.",
-    nickLabel:"Nama di ruang chat", defaultNick:"Enstars P",
-    langMatch:"Bahasa pencocokan", langAll:"Semua", langSame:function(c){return "Hanya bahasa sama ("+c+")";},
-    unitMatch:"Pencocokan unit", unitAll:"Semua", unitSame:"Hanya unit yang sama",
-    needUnit:"Pilih minimal 1 unit untuk memakai opsi hanya unit yang sama.",
-    start:"Cari P Acak",
-    noServer:"Sedang menghubungkan ke server. Coba lagi sebentar lagi.",
-    rtError:"Koneksi tidak stabil. Coba lagi sebentar lagi.",
-    sendFailed:"Pesan tidak terkirim karena koneksi lawan bicara tidak stabil.",
-    quotaTitle:"Batas penggunaan hari ini tercapai!", quotaDesc:"Akses dijeda karena batas permintaan gratis harian sudah habis. Akan dibuka kembali otomatis sebentar lagi.",
-    matchingTitle:"Menunggu P untuk dicocokkan…", matchingSub:"Kamu akan langsung terhubung saat pengguna lain mulai mencari.",
-    scopeLangAll:"Bahasa: semua", scopeLangSame:function(c){return "Bahasa: hanya "+c;}, scopeUnitAll:"Unit: semua", scopeUnitSame:"Unit: hanya yang sama",
-    cancelMatch:"Batalkan", partnerDefault:"P lawan bicara", myNickPrefix:"Namaku: ", leave:"Keluar",
-    connectedSuffix:" terhubung!", rejoined:"Koneksi pulih, kamu kembali ke ruang chat sebelumnya.",
-    tip:"Jika tidak ada balasan atau kamu merasa tidak nyaman, tekan Keluar kapan saja untuk mencari P lain.",
-    typing:"Lawan bicara sedang mengetik…", partnerLeft:"Lawan bicara keluar dari ruangan atau koneksinya terputus.", ended:"Obrolan berakhir.",
-    rematch:"Cari P Baru", changeUnit:"Ganti Unit", placeholder:"Ketik pesan", me:" (Aku)",
-    boardTitle:"Cari P yang Terputus", boardSub:"Cari orang yang obrolannya terputus dan balas di komentar untuk tersambung lagi. Postingan dihapus otomatis setelah 7 hari.",
-    refresh:"Muat ulang", authorLabel:"Nama tampilan", myUnits:"Favoritku", pickPh:"Belum memilih", unitsLabel:"Pilih dari unit", openHint:"Ketuk untuk melihat anggota", unitAllChip:function(u){return "Semua "+u;}, memberHint:"Ketuk anggota untuk memilih", maxNote:function(a){return a;},
-    cpRule:"Papan ini untuk mencari orang yang obrolannya terputus. Untuk pembahasan CP / shipping, wajib aktifkan tag di bawah. Postingan tanpa tag bisa dihapus admin.", cpToggleT:"Postingan ini tentang CP / shipping", cpToggleD:"Disembunyikan secara default dan hanya ditampilkan bagi yang memilih melihatnya.", cpBadge:"CP", postLangLabel:"Bahasa postingan", transNote:"Diterjemahkan dengan alat penerjemah, jadi mungkin ada kalimat yang terdengar janggal.", limitNote:function(x){return "Situs ini memakai server gratis sehingga ada batas penggunaan harian. Jika batas tercapai, akses dijeda dan dibuka kembali setiap hari pukul "+x+".";}, quotaReset:function(x){return "Dibuka kembali setiap hari pukul "+x+".";},
-    cpHidden:function(n){return n+" postingan CP disembunyikan";}, cpShowing:function(n){return "Menampilkan "+n+" postingan CP";}, cpShowBtn:"Lihat postingan CP", cpHideBtn:"Sembunyikan lagi",
-    cpWarnT:"Tampilkan postingan CP?", cpWarnB:"Postingan CP / shipping bisa berisi hal yang selera orang berbeda-beda. Meski sudah ditampilkan, komentar yang memicu pertengkaran tetap bisa dihapus. (Bisa disembunyikan lagi kapan saja.)", cpWarnYes:"Konfirmasi dan tampilkan",
-    admKeyPh:"Kunci admin", admLoginBtn:"Mode admin", admOnText:"Mode admin · bisa menghapus semua postingan/komentar", admOut:"Matikan", admBad:"Kunci salah.", admLocked:"Terlalu banyak percobaan. Coba lagi dalam 10 menit.", admDelConfirm:"Hapus sebagai admin?", admOk:"Mode admin aktif.",
-    boardCount:function(n){return n+" postingan";}, boardPh:"Tulis apa yang kalian bicarakan sebelum terputus atau ciri orang yang dicari.", boardSubmit:"Kirim",
-    all:"Semua", pinned:"Postinganku", boardEmpty:"Belum ada postingan. Jadilah yang pertama!",
-    del:"Hapus", confirmDel:"Yakin ingin menghapus?", cancel:"Batal", needContent:"Tulis isi pesan terlebih dahulu.",
-    commentPh:"Tulis komentar", commentSubmit:"Kirim", commentCount:function(n){return n+" komentar";},
-    expand:function(n){return "Lihat semua "+n+" komentar";}, collapse:"Ciutkan komentar", noComment:"Belum ada komentar.",
-    other:"Lainnya", justNow:"baru saja", gaveUp:"Koneksi terus gagal sehingga percobaan ulang dijeda. Ketuk「Cari P Acak」atau muat ulang halaman."
-  }
-};
+    var MAX_SELECTED_UNITS = 2;
 
-/* ---------- helpers ---------- */
-function $(id){ return document.getElementById(id); }
-function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
-var store = {
-  get:function(k){ try { return localStorage.getItem(k); } catch(_) { return null; } },
-  set:function(k,v){ try { localStorage.setItem(k,v); } catch(_) {} },
-  del:function(k){ try { localStorage.removeItem(k); } catch(_) {} }
-};
-var S = {
-  lang:"ko", tab:"random", screen:"lobby", units:[], bp:[], open:null, nick:"", langMode:"all", unitMode:"all",
-  online:0, room:null, partner:"", ended:false,
-  fU:null, fM:null, fL:null, postLang:null, cpOn:false, showCp:false, admin:false, adminKey:"", pendingCp:false, posts:[], expanded:{}, pendingDel:null, boardDirty:false, submitting:false,
-  sock:null, pingTimer:null, reconnectTimer:null, attempt:0, lastPong:Date.now(), outbox:[], lastTyping:0,
-  typingHide:null, unlockTimer:null, gaveUp:false, postsAt:0, loadingBoard:false
-};
-var clientId = store.get("enstar_client_id");
-if (!clientId) { clientId = "user-" + Math.random().toString(36).slice(2,10); store.set("enstar_client_id", clientId); }
+    var I18N = {
+      ko: {
+        htmlLang: "ko",
+        pageTitle: "랜덤 앙스타 트친 찾기",
+        appTitle: "랜덤 앙스타 트친 찾기",
+        tabRandom: "1:1 랜덤 트친 찾기",
+        tabBoard: "튕긴 트친 찾기",
+        wsConnecting: "연결 중",
+        wsConnected: "WS 연결됨",
+        wsDisconnected: "재연결 중",
+        onlineCount: function(n) { return "현재 접속 중 " + n + "명"; },
+        lobbyHeading: "유닛을 선택해 주세요 (선택 사항 · 최대 2개)",
+        lobbySubheading: '선택하지 않고 바로 시작하면 <span class="font-bold text-sky-700">「앙스타 P」</span>로 입장해요.',
+        selectedUnitLabel: "대화방 닉네임",
+        otherUnitLabel: "그 외",
+        matchLangLabel: "매칭 언어",
+        matchLangAll: "전체 (ALL)",
+        matchLangSame: "같은 언어만 (KR)",
+        matchingLangScopeAll: "매칭 범위: 전체 언어 (ALL)",
+        matchingLangScopeSame: "매칭 범위: 한국어 (KR)만",
+        matchUnitLabel: "유닛 매칭",
+        matchUnitAll: "전체",
+        matchUnitSame: "같은 유닛만",
+        matchingUnitScopeAll: "유닛 범위: 전체 유닛",
+        matchingUnitScopeSame: "유닛 범위: 선택한 유닛 겹칠 때만",
+        needUnitForSameMode: "같은 유닛만 매칭하려면 유닛을 1개 이상 선택해 주세요.",
+        defaultMyNick: "앙스타 P",
+        startMatch: "랜덤 트친 찾기",
+        noServerNotice: "서버에 연결하는 중이에요. 잠시 후 다시 시도해 주세요.",
+        rtErrorNotice: "서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.",
+        sendFailedNotice: "상대방과 연결이 불안정해 메시지가 전달되지 않았어요. 잠시 후 다시 시도해 주세요.",
+        quotaLockHeading: "오늘 이용 한도에 도달했어요!",
+        quotaLockDesc: "일일 무료 요청 한도(100,000건)가 차서 잠시 접속을 막아 두었어요.<br />한도가 초기화되면 다시 열릴게요!",
+        matchingUnitPrefix: "입장 닉네임: ",
+        matchingHeading: "매칭할 트친을 기다리는 중이에요...",
+        matchingSubheading: "다른 접속자가 매칭을 시작하면 연결됩니다. 답장이 없으면 나가기로 새 상대를 찾아보세요.",
+        cancelMatch: "매칭 취소",
+        defaultPartner: "상대방 P",
+        myNickPrefix: "내 닉네임: ",
+        leaveRoom: "나가기",
+        connectedSuffix: "님과 연결되었어요!",
+        rejoinedNotice: "연결이 복구되어 기존 대화방에 다시 합류했어요.",
+        roomEtiquetteTip: "답장이 없거나 불편한 대화가 이어지면 언제든 나가기를 눌러 새 상대를 찾아보세요.",
+        typingText: "상대방이 입력 중...",
+        partnerLeft: "상대방이 대화방을 나갔거나 연결이 끊겼어요.",
+        chatEnded: "대화가 종료되었어요.",
+        rematch: "새 트친 찾기",
+        changeUnit: "유닛 변경",
+        inputPlaceholder: "메시지를 입력하세요...",
+        send: "전송",
+        meTag: " (나)",
+        boardHeading: "튕긴 트친 찾기",
+        boardSubheading: "채팅 중 튕겼거나 끊긴 상대를 찾고 댓글로 다시 이어져 보세요. (7일 후 자동 삭제)",
+        boardRefresh: "새로고침",
+        boardNickLabel: "작성자 표시",
+        boardUnitSelectHint: "내 유닛 (최대 2개):",
+        boardCount: function(n) { return n + "개 글"; },
+        boardContentPlaceholder: "튕기기 직전 나눈 얘기나 찾고 싶은 상대 특징을 적어 주세요.",
+        boardSubmit: "글 올리기",
+        boardFilterLabel: "유닛 필터:",
+        boardFilterAll: "전체",
+        boardPinnedTag: "내 글 고정",
+        boardEmpty: "아직 올라온 튕긴 트친 찾기 글이 없어요. 첫 글을 남겨 보세요!",
+        boardDelete: "삭제",
+        confirmDeleteMsg: "삭제 하시겠습니까?",
+        adminBtn: "제작자 키",
+        adminActiveBtn: "제작자 ON",
+        adminModalTitle: "제작자 키 인증",
+        adminModalDesc: "제작자 비밀번호를 입력하면 모든 게시글과 댓글을 삭제할 수 있는 권한이 켜져요.",
+        adminKeyPlaceholder: "제작자 비밀번호 입력",
+        adminInvalidKey: "제작자 비밀번호가 일치하지 않아요.",
+        adminLogout: "권한 해제",
+        boardNeedContent: "내용을 입력해 주세요.",
+        boardCommentPlaceholder: "상대에게 남길 댓글을 입력하세요...",
+        boardCommentSubmit: "댓글 달기",
+        boardCommentCount: function(n) { return "댓글 " + n + "개"; },
+        boardExpandComments: function(n) { return "댓글 " + n + "개 모두 보기"; },
+        boardCollapseComments: "댓글 접기",
+        boardNoComment: "아직 댓글이 없어요."
+      },
+      ja: {
+        htmlLang: "ja",
+        pageTitle: "ランダムあんスタP友達探し",
+        appTitle: "ランダムあんスタP友達探し",
+        tabRandom: "1:1 ランダム探し",
+        tabBoard: "再接続P探し",
+        wsConnecting: "接続中",
+        wsConnected: "WS接続済",
+        wsDisconnected: "再接続中",
+        onlineCount: function(n) { return "オンライン " + n + "人"; },
+        lobbyHeading: "ユニットを選択してください（任意・最大2つ）",
+        lobbySubheading: '選択せずにそのまま始めると <span class="font-bold text-sky-700">「あんスタ P」</span> で入室します。',
+        selectedUnitLabel: "トークルーム表示名",
+        otherUnitLabel: "その他",
+        matchLangLabel: "マッチング言語",
+        matchLangAll: "すべて (ALL)",
+        matchLangSame: "同じ言語のみ (JP)",
+        matchingLangScopeAll: "マッチング対象: すべての言語 (ALL)",
+        matchingLangScopeSame: "マッチング対象: 日本語 (JP) のみ",
+        matchUnitLabel: "ユニット一致",
+        matchUnitAll: "すべて",
+        matchUnitSame: "同じユニットのみ",
+        matchingUnitScopeAll: "ユニット対象: すべて",
+        matchingUnitScopeSame: "ユニット対象: 選択ユニットが一致する相手のみ",
+        needUnitForSameMode: "同じユニット限定にするには、ユニットを1つ以上選択してください。",
+        defaultMyNick: "あんスタ P",
+        startMatch: "ランダムP友達探し",
+        noServerNotice: "サーバーに接続中です。しばらくしてからもう一度お試しください。",
+        rtErrorNotice: "接続が不安定です。しばらくしてからもう一度お試しください。",
+        sendFailedNotice: "相手との接続が不安定でメッセージが届きませんでした。しばらくしてから再度お試しください。",
+        quotaLockHeading: "本日の利用上限に達しました！",
+        quotaLockDesc: "1日の無料リクエスト上限に達したため、一時的にアクセスを停止しています。<br />リセット後にまたご利用いただけます！",
+        matchingUnitPrefix: "表示名: ",
+        matchingHeading: "マッチング相手を待っています...",
+        matchingSubheading: "他のユーザーがマッチングを開始すると接続されます。返信がない場合は退出して次を探せます。",
+        cancelMatch: "キャンセル",
+        defaultPartner: "相手 P",
+        myNickPrefix: "自分の表示名: ",
+        leaveRoom: "退室",
+        connectedSuffix: "さんとつながりました！",
+        rejoinedNotice: "接続が復帰し、元のトークルームに戻りました。",
+        roomEtiquetteTip: "返信が来ない場合や不快なメッセージがあった場合は、いつでも退室して新しい相手を探せます。",
+        typingText: "相手が入力中...",
+        partnerLeft: "相手がトークルームから退出したか、接続が切れました。",
+        chatEnded: "トークが終了しました。",
+        rematch: "新しい相手を探す",
+        changeUnit: "ユニット変更",
+        inputPlaceholder: "メッセージを入力してください...",
+        send: "送信",
+        meTag: " (自分)",
+        boardHeading: "再接続P探し",
+        boardSubheading: "通信切れや退出で離れた相手を探して、コメントでつなぎ直しましょう。（7日後に自動削除）",
+        boardRefresh: "更新",
+        boardNickLabel: "表示名",
+        boardUnitSelectHint: "ユニット（最大2つ）:",
+        boardCount: function(n) { return n + "件"; },
+        boardContentPlaceholder: "切れる直前の話題や探している相手の特徴を書いてください。",
+        boardSubmit: "投稿する",
+        boardFilterLabel: "ユニット:",
+        boardFilterAll: "すべて",
+        boardPinnedTag: "自分の投稿",
+        boardEmpty: "まだ投稿がありません。離れた相手を探す投稿を書いてみましょう！",
+        boardDelete: "削除",
+        confirmDeleteMsg: "削除しますか？",
+        adminBtn: "管理者キー",
+        adminActiveBtn: "管理者 ON",
+        adminModalTitle: "管理者キー認証",
+        adminModalDesc: "管理者パスワードを入力すると、すべての投稿とコメントを削除できます。",
+        adminKeyPlaceholder: "管理者パスワードを入力",
+        adminInvalidKey: "管理者パスワードが正しくありません。",
+        adminLogout: "権限解除",
+        boardNeedContent: "内容を入力してください。",
+        boardCommentPlaceholder: "コメントを入力してください...",
+        boardCommentSubmit: "送信",
+        boardCommentCount: function(n) { return "コメント " + n + "件"; },
+        boardExpandComments: function(n) { return "コメント " + n + "件をすべて表示"; },
+        boardCollapseComments: "コメントを閉じる",
+        boardNoComment: "まだコメントはありません。"
+      },
+      en: {
+        htmlLang: "en",
+        pageTitle: "Random Enstars P Finder",
+        appTitle: "Random Enstars P Finder",
+        tabRandom: "1:1 Random Match",
+        tabBoard: "Reconnect P Finder",
+        wsConnecting: "Connecting",
+        wsConnected: "WS Online",
+        wsDisconnected: "Reconnecting",
+        onlineCount: function(n) { return n + " online"; },
+        lobbyHeading: "Select units (Optional · Max 2)",
+        lobbySubheading: 'Start without selecting to enter as <span class="font-bold text-sky-700">"Enstars P"</span>.',
+        selectedUnitLabel: "Room Nickname",
+        otherUnitLabel: "Other",
+        matchLangLabel: "Match Language",
+        matchLangAll: "ALL",
+        matchLangSame: "Same Only (EN)",
+        matchingLangScopeAll: "Matching Scope: All Languages (ALL)",
+        matchingLangScopeSame: "Matching Scope: English (EN) Only",
+        matchUnitLabel: "Unit Match",
+        matchUnitAll: "All",
+        matchUnitSame: "Same Unit Only",
+        matchingUnitScopeAll: "Unit Scope: All Units",
+        matchingUnitScopeSame: "Unit Scope: Shared Selected Unit Only",
+        needUnitForSameMode: "Select at least 1 unit to use Same Unit Only matching.",
+        defaultMyNick: "Enstars P",
+        startMatch: "Find Random P",
+        noServerNotice: "Connecting to server. Please try again in a moment.",
+        rtErrorNotice: "Connection lost. Please try again in a moment.",
+        sendFailedNotice: "Message could not be delivered due to an unstable connection. Please try again shortly.",
+        quotaLockHeading: "Daily usage limit reached!",
+        quotaLockDesc: "Access is temporarily paused because the daily free request limit was reached.<br />It will reopen once the quota resets!",
+        matchingUnitPrefix: "Nickname: ",
+        matchingHeading: "Waiting for a P to match...",
+        matchingSubheading: "You will connect once another user starts matching. If there is no reply, tap Leave to find someone else.",
+        cancelMatch: "Cancel",
+        defaultPartner: "Partner P",
+        myNickPrefix: "My Name: ",
+        leaveRoom: "Leave",
+        connectedSuffix: " connected!",
+        rejoinedNotice: "Reconnected to your active chat room.",
+        roomEtiquetteTip: "If there is no reply or you feel uncomfortable, tap Leave anytime to find another P.",
+        typingText: "Partner is typing...",
+        partnerLeft: "Your partner left the room or lost connection.",
+        chatEnded: "Chat ended.",
+        rematch: "Find New P",
+        changeUnit: "Change Unit",
+        inputPlaceholder: "Type a message...",
+        send: "Send",
+        meTag: " (You)",
+        boardHeading: "Reconnect P Finder",
+        boardSubheading: "Find a P you got disconnected from and reply in comments to reconnect. (Auto-deleted after 7 days)",
+        boardRefresh: "Refresh",
+        boardNickLabel: "Display Name",
+        boardUnitSelectHint: "My Units (Max 2):",
+        boardCount: function(n) { return n + " posts"; },
+        boardContentPlaceholder: "Share what you were talking about before disconnecting.",
+        boardSubmit: "Post",
+        boardFilterLabel: "Unit:",
+        boardFilterAll: "All",
+        boardPinnedTag: "My Post",
+        boardEmpty: "No reconnect posts yet. Leave a note to find your disconnected partner!",
+        boardDelete: "Delete",
+        confirmDeleteMsg: "Are you sure you want to delete?",
+        adminBtn: "Admin Key",
+        adminActiveBtn: "Admin ON",
+        adminModalTitle: "Admin Key Verification",
+        adminModalDesc: "Enter the admin password to enable deleting any post or comment.",
+        adminKeyPlaceholder: "Enter admin password",
+        adminInvalidKey: "Invalid admin password.",
+        adminLogout: "Clear Key",
+        boardNeedContent: "Please enter a message.",
+        boardCommentPlaceholder: "Write a comment...",
+        boardCommentSubmit: "Comment",
+        boardCommentCount: function(n) { return n + " comments"; },
+        boardExpandComments: function(n) { return "Show all " + n + " comments"; },
+        boardCollapseComments: "Collapse comments",
+        boardNoComment: "No comments yet."
+      }
+    };
 
-function t(key, arg){
-  var d = I18N[S.lang] || I18N.ko;
-  var v = d[key] !== undefined ? d[key] : I18N.ko[key];
-  return typeof v === "function" ? v(arg) : v;
-}
-/* 선택 키: "u:유닛" 또는 "m:유닛/멤버" (옛 글의 유닛 이름만 있는 값도 처리) */
-function normKey(k){
-  k = String(k || "");
-  if (k.indexOf("u:") === 0 || k.indexOf("m:") === 0) return k;
-  if (!k || k === OTHER) return "";
-  return "u:" + k;
-}
-function keyUnit(k){ return k.indexOf("m:") === 0 ? k.slice(2).split("/")[0] : k.slice(2); }
-function keyLabel(k){ return k.indexOf("m:") === 0 ? k.slice(2).split("/").slice(1).join("/") : k.slice(2); }
-function keyFull(k){ return k.indexOf("m:") === 0 ? keyLabel(k) + " · " + keyUnit(k) : t("unitAllChip", keyUnit(k)); }
-function mkKey(unit, member){ return member ? "m:" + unit + "/" + member : "u:" + unit; }
-function postKeys(p){
-  var arr = (Array.isArray(p.units) && p.units.length) ? p.units : (p.unit ? [p.unit] : []);
-  return arr.map(normKey).filter(Boolean);
-}
-function nickOf(list){
-  var label = list.map(keyLabel).join(" · ");
-  return label ? label + " P" : t("defaultNick");
-}
-function makeNick(){ return nickOf(S.units); }
-function boardNick(){ return nickOf(S.bp); }
-function ago(ts){
-  if (!ts) return "";
-  var s = (Date.now() - ts) / 1000;
-  if (s < 60) return t("justNow");
-  var rtf;
-  try { rtf = new Intl.RelativeTimeFormat(LOCALE[S.lang] || "en", { numeric:"auto" }); } catch(_) { return ""; }
-  if (s < 3600) return rtf.format(-Math.floor(s/60), "minute");
-  if (s < 86400) return rtf.format(-Math.floor(s/3600), "hour");
-  return rtf.format(-Math.floor(s/86400), "day");
-}
-var toastTimer = null;
-function toast(msg){
-  var el = $("toast"); el.textContent = msg; el.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2600);
-}
+    var currentLang = "ko";
+    var matchLangMode = "all";
+    var matchUnitMode = "all";
+    var currentTopTab = "random";
+    var currentScreen = "lobby";
+    var onlineUserCount = 0;
+    var selectedUnits = [];
+    var myNickname = "";
 
-/* ---------- quota lock (auto-expires) ---------- */
-function isLocked(){
-  var until = Number(store.get(LOCK_KEY) || 0);
-  if (until && Date.now() > until) { store.del(LOCK_KEY); return false; }
-  return until > 0;
-}
-function scheduleUnlock(){
-  clearTimeout(S.unlockTimer);
-  var until = Number(store.get(LOCK_KEY) || 0);
-  if (!until) return;
-  S.unlockTimer = setTimeout(function(){
-    if (!isLocked()) { render(); if (S.tab === "board") loadBoard(); connect(true); }
-  }, Math.max(1000, until - Date.now() + 500));
-}
-function lockQuota(){
-  store.set(LOCK_KEY, String(Date.now() + LOCK_MS));
-  scheduleUnlock();
-  clearTimeout(S.reconnectTimer); S.reconnectTimer = null;
-  clearInterval(S.pingTimer); S.pingTimer = null;
-  if (S.sock) { var s = S.sock; S.sock = null; try { s.close(1000, "quota_locked"); } catch(_) {} }
-  setConn("off");
-  render();
-}
+    var myClientId = localStorage.getItem("enstar_client_id");
+    if (!myClientId) {
+      myClientId = "user-" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem("enstar_client_id", myClientId);
+    }
 
-/* ---------- rendering / visibility ---------- */
-function render(){
-  var locked = isLocked();
-  var view = locked ? "quota" : (S.tab === "board" ? "board" : S.screen);
-  document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("active", v.id === "view-" + view); });
-  $("tabbar").classList.toggle("hidden", locked || (S.tab === "random" && S.screen === "chat"));
-  document.querySelectorAll("#tabbar button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-v") === S.tab); });
-  $("topbar").classList.toggle("hidden", false);
-}
-function setScreen(s){ S.screen = s; render(); if (s === "chat") scrollMsgs(); }
-function setTab(tab){
-  S.tab = tab === "board" ? "board" : "random";
-  render();
-  if (S.tab === "board") { if (boardStale()) loadBoard(); renderBoardAll(); }
-}
-function setConn(state){
-  var dot = $("connDot"), txt = $("connText");
-  dot.className = "dot" + (state === "open" ? " on" : state === "off" ? " off" : "");
-  txt.textContent = state === "open" ? t("connOpen") : state === "off" ? t("connReconnecting") : t("connConnecting");
-  S.connState = state;
-}
+    var savedAdminKey = sessionStorage.getItem("enstar_admin_key") || "";
+    var isAdminVerified = false;
+    var pendingDeleteAction = null;
+    var expandedPostIds = {};
 
-function resetTime(){
-  var d = new Date(); d.setUTCHours(24, 0, 0, 0);   // 매일 00:00 UTC (한국 09:00)에 한도 초기화
-  try { return d.toLocaleTimeString(LOCALE[S.lang] || "en", { hour:"2-digit", minute:"2-digit" }); }
-  catch(_) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-}
-function applyI18n(){
-  document.documentElement.lang = LOCALE[S.lang] || "en";
-  document.title = t("appTitle");
-  document.querySelectorAll("[data-i18n]").forEach(function(el){ el.textContent = t(el.getAttribute("data-i18n")); });
-  $("chatInput").placeholder = t("placeholder");
-  $("postInput").placeholder = t("boardPh");
-  $("typingText").textContent = t("typing");
-  $("limitNote").textContent = t("limitNote", resetTime());
-  $("quotaReset").textContent = t("quotaReset", resetTime());
-  var tn = t("transNote") || ""; $("transNote").textContent = tn; $("transNote").classList.toggle("hidden", !tn);
-  $("endedText").textContent = t("ended");
-  $("confirmMsg").textContent = t("confirmDel");
-  S.nick = makeNick();
-  syncModes(); syncNick(); renderChips(); renderOnline(); renderMatchTags();
-  setConn(S.connState || "connecting");
-  $("partnerName").textContent = S.partner || t("partnerDefault");
-  $("myNickSub").textContent = t("myNickPrefix") + S.nick;
-  renderBoardAll(true);
-}
-function syncNick(){
-  S.nick = makeNick();
-  $("nickPreview").textContent = S.nick;
-  $("boardNick").textContent = boardNick();
-  $("myNickSub").textContent = t("myNickPrefix") + S.nick;
-}
-function syncModes(){
-  var sl = $("segLang").querySelectorAll("button");
-  sl[0].textContent = t("langAll"); sl[1].textContent = t("langSame", CODE[S.lang]);
-  sl[0].classList.toggle("on", S.langMode === "all"); sl[1].classList.toggle("on", S.langMode === "same");
-  var su = $("segUnit").querySelectorAll("button");
-  su[0].textContent = t("unitAll"); su[1].textContent = t("unitSame");
-  su[0].classList.toggle("on", S.unitMode === "all"); su[1].classList.toggle("on", S.unitMode === "same_unit");
-  renderMatchTags();
-}
-function renderOnline(){ $("onlineText").textContent = t("online", S.online); }
-function renderMatchTags(){
-  var h = '<span class="tag b">' + esc(S.nick) + '</span>' +
-    '<span class="tag">' + esc(S.langMode === "all" ? t("scopeLangAll") : t("scopeLangSame", CODE[S.lang])) + '</span>' +
-    '<span class="tag">' + esc(S.unitMode === "same_unit" ? t("scopeUnitSame") : t("scopeUnitAll")) + '</span>';
-  $("matchTags").innerHTML = h;
-}
-function lobbyHtml(){
-  var chips = UNITS.map(function(u){
-    var i = S.units.indexOf(mkKey(u)), sel = i !== -1;
-    return '<button type="button" class="chip' + (sel ? " sel" : "") + '" data-act="lobUnit" data-v="' + esc(u) + '">' +
-      esc(u) + (sel ? '<span class="n">' + (i + 1) + '</span>' : "") + '</button>';
-  }).join("");
-  return '<div class="chips lobchips">' + chips + '</div>';
-}
-function boardPickHtml(){
-  var picks = S.bp.length ? S.bp.map(function(k, i){
-    return '<span class="pick' + (k.indexOf("u:") === 0 ? " unit" : "") + '">' + esc(keyFull(k)) +
-      '<button type="button" data-act="pickRm" data-v="' + i + '" aria-label="remove">✕</button></span>';
-  }).join("") : '<span class="placeholder">' + esc(t("pickPh")) + '</span>';
-  var units = UNITS.map(function(u){
-    var n = S.bp.filter(function(k){ return keyUnit(k) === u; }).length;
-    var isOpen = S.open === u;
-    return '<button type="button" class="chip' + (isOpen ? " open" : "") + (n ? " sel" : "") + '" data-act="unitOpen" data-v="' + esc(u) + '">' +
-      esc(u) + (n ? '<span class="n">' + n + '</span>' : "") + '<span class="caret">' + (isOpen ? "▲" : "▼") + '</span></button>';
-  }).join("");
-  var panel = "";
-  if (S.open) {
-    var u = S.open, mem = ROSTER[u] || [];
-    panel = '<div class="panel"><div class="ph"><span>' + esc(u) + '</span><span class="note">' + esc(t("memberHint")) + '</span></div><div class="chips">' +
-      '<button type="button" class="chip all' + (S.bp.indexOf(mkKey(u)) !== -1 ? " sel" : "") + '" data-act="pickUnit" data-v="' + esc(u) + '">' + esc(t("unitAllChip", u)) + '</button>' +
-      mem.map(function(m){
-        return '<button type="button" class="chip m' + (S.bp.indexOf(mkKey(u, m)) !== -1 ? " sel" : "") + '" data-act="pickMember" data-v="' + esc(u) + '" data-m="' + esc(m) + '">' + esc(m) + '</button>';
-      }).join("") + '</div></div>';
-  }
-  return '<div class="bpick stack" style="gap:10px"><div><div class="lrow"><span>' + esc(t("myUnits")) + '</span><span>' + S.bp.length + ' / ' + MAX_PICKS + '</span></div><div class="picks">' + picks + '</div></div>' +
-    '<div><div class="lrow"><span>' + esc(t("unitsLabel")) + '</span><span class="note">' + esc(t("openHint")) + '</span></div><div class="chips row">' + units + '</div></div>' + panel + '</div>';
-}
-function renderPostLang(){
-  var el = $("postLang"), cur = S.postLang || S.lang;
-  el.innerHTML = LANGS.map(function(l){ return '<option value="' + l + '"' + (l === cur ? " selected" : "") + '>' + CODE[l] + '</option>'; }).join("");
-}
-function renderLangFilter(){
-  $("filterLang").innerHTML = '<button type="button" class="chip' + (!S.fL ? " sel" : "") + '" data-act="filterLang" data-v="">' + esc(t("all")) + '</button>' +
-    LANGS.map(function(l){
-      return '<button type="button" class="chip' + (S.fL === l ? " sel" : "") + '" data-act="filterLang" data-v="' + l + '">' + CODE[l] + '</button>';
-    }).join("");
-}
-function renderFilter(){
-  renderLangFilter(); renderPostLang();
-  var f = '<button type="button" class="chip' + (!S.fU ? " sel" : "") + '" data-act="filterUnit" data-v="">' + esc(t("all")) + '</button>' +
-    UNITS.map(function(u){
-      return '<button type="button" class="chip' + (S.fU === u ? " sel" : "") + '" data-act="filterUnit" data-v="' + esc(u) + '">' + esc(u) + '</button>';
-    }).join("");
-  $("filterChips").innerHTML = f;
-  var fm = $("filterMembers");
-  if (!S.fU) { fm.classList.add("hidden"); fm.innerHTML = ""; return; }
-  fm.classList.remove("hidden");
-  fm.innerHTML = '<button type="button" class="chip' + (!S.fM ? " sel" : "") + '" data-act="filterMember" data-v="">' + esc(t("unitAllChip", S.fU)) + '</button>' +
-    (ROSTER[S.fU] || []).map(function(m){
-      return '<button type="button" class="chip' + (S.fM === m ? " sel" : "") + '" data-act="filterMember" data-v="' + esc(m) + '">' + esc(m) + '</button>';
-    }).join("");
-}
-function renderChips(){
-  $("lobbyPicker").innerHTML = lobbyHtml();
-  $("boardPicker").innerHTML = boardPickHtml();
-  renderFilter();
-}
+    var socket = null;
+    var pingInterval = null;
+    var reconnectTimer = null;
+    var reconnectAttempt = 0;
+    var pendingOutbox = [];
+    var currentRoomId = null;
+    var partnerNickname = "";
+    var isChatEnded = false;
+    var partnerTypingHideTimer = null;
+    var chatScrollTimer = null;
+    var lastTypingSentAt = 0;
 
-/* ---------- websocket ---------- */
-function lobbyPayload(type){
-  return { type:type, nick:S.nick, units:S.units, lang:S.lang, matchLangMode:S.langMode, matchUnitMode:S.unitMode };
-}
-function send(payload){
-  if (isLocked()) return false;
-  if (S.sock && S.sock.readyState === 1) {
-    try { S.sock.send(JSON.stringify(payload)); return true; } catch(_) {}
-  }
-  return false;
-}
-function flushOutbox(){
-  if (!S.sock || S.sock.readyState !== 1) return;
-  while (S.outbox.length) {
-    var it = S.outbox.shift();
-    if (send(it.payload) && it.el) it.el.classList.remove("pending");
-  }
-}
-function connect(manual){
-  if (manual) { S.attempt = 0; S.gaveUp = false; }
-  if (isLocked()) return;
-  if (S.sock && (S.sock.readyState === 0 || S.sock.readyState === 1)) return;
-  clearTimeout(S.reconnectTimer); S.reconnectTimer = null;
-  setConn("connecting");
-  var url = WORKER_WS_URL + "?clientId=" + encodeURIComponent(clientId) +
-    "&nick=" + encodeURIComponent(S.nick || t("defaultNick")) +
-    "&lang=" + encodeURIComponent(S.lang) +
-    "&matchLangMode=" + encodeURIComponent(S.langMode) +
-    "&matchUnitMode=" + encodeURIComponent(S.unitMode);
-  var ws;
-  try { ws = new WebSocket(url); } catch(_) { scheduleReconnect(); return; }
-  S.sock = ws;
+    var boardFilterUnit = "ALL";
+    var boardPosts = [];
+    var isSubmittingPost = false;
 
-  ws.addEventListener("open", function(){
-    if (S.sock !== ws) return;
-    S.attempt = 0; S.lastPong = Date.now();
-    setConn("open"); setNotice("");
-    flushOutbox();
-    clearInterval(S.pingTimer);
-    S.pingTimer = setInterval(function(){
-      if (Date.now() - S.lastPong > 45000) { try { ws.close(); } catch(_) {} return; }
-      send({ type:"ping" });
-    }, 15000);
-    if (S.screen === "matching") send(lobbyPayload("join_queue"));
-    else if (S.screen === "lobby") send(lobbyPayload("set_lobby"));
-  });
-  ws.addEventListener("message", function(ev){
-    if (S.sock !== ws) return;
-    var d; try { d = JSON.parse(ev.data); } catch(_) { return; }
-    onServer(d);
-  });
-  ws.addEventListener("close", function(){
-    if (S.sock !== ws) return;
-    setConn("off");
-    clearInterval(S.pingTimer); S.pingTimer = null;
-    if (isLocked()) return;
-    scheduleReconnect();
-  });
-  ws.addEventListener("error", function(){});
-}
-function scheduleReconnect(){
-  if (document.hidden) return;                       // 백그라운드에선 재연결하지 않음 (돌아오면 연결)
-  if (S.attempt >= MAX_ATTEMPTS) { if (!S.gaveUp) { S.gaveUp = true; toast(t("gaveUp")); } return; }
-  var delays = [2000, 3000, 5000, 8000, 15000, 30000];
-  var d = delays[Math.min(S.attempt, delays.length - 1)]; S.attempt++;
-  clearTimeout(S.reconnectTimer);
-  S.reconnectTimer = setTimeout(connect, d);
-}
-function checkAlive(){
-  if (S.sock && S.sock.readyState === 1) {
-    var before = S.lastPong, ws = S.sock;
-    send({ type:"ping" });
-    setTimeout(function(){ if (S.lastPong === before && S.sock === ws) { try { ws.close(); } catch(_) {} } }, 3000);
-  } else {
-    connect(true);
-  }
-}
+    function t(key, arg) {
+      var dict = I18N[currentLang] || I18N.ko;
+      var val = dict[key] !== undefined ? dict[key] : I18N.ko[key];
+      return typeof val === "function" ? val(arg) : val;
+    }
 
-function onServer(m){
-  if (!m || !m.type) return;
-  S.lastPong = Date.now();
-  switch (m.type) {
-    case "pong": return;
-    case "online_count": S.online = Number(m.count || 0); renderOnline(); return;
-    case "board_updated":
-      if (Array.isArray(m.posts)) { S.posts = m.posts; S.postsAt = Date.now(); renderBoardAll(); }
-      return;
-    case "matched": enterRoom(m.roomId, m.partnerNick, false); return;
-    case "rejoined": enterRoom(m.roomId, m.partnerNick, true); return;
-    case "session_reset":
-      if (S.screen === "chat" && !S.ended) endChat(t("partnerLeft"));
-      return;
-    case "chat_msg":
-      showTyping(false);
-      addMsg(m.senderNick || S.partner || t("partnerDefault"), m.text || "", false, false);
-      return;
-    case "chat_send_failed": sysMsg(t("sendFailed")); return;
-    case "typing": showTyping(!!m.isTyping); return;
-    case "peer_left": endChat(t("partnerLeft")); return;
-  }
-}
+    function isQuotaLocked() {
+      return localStorage.getItem(QUOTA_LOCK_STORAGE_KEY) === "1";
+    }
 
-/* ---------- lobby / matching ---------- */
-function setNotice(msg){
-  var el = $("lobbyNotice");
-  el.textContent = msg || ""; el.classList.toggle("hidden", !msg);
-}
-function toggleLobby(key){
-  if (isLocked()) return;
-  setNotice("");
-  var i = S.units.indexOf(key);
-  if (i !== -1) S.units.splice(i, 1);
-  else { if (S.units.length >= MAX_PICKS) S.units.shift(); S.units.push(key); }
-  syncNick(); renderChips(); renderMatchTags();
-  if (S.screen === "lobby") send(lobbyPayload("set_lobby"));
-}
-function toggleBoard(key){
-  var i = S.bp.indexOf(key);
-  if (i !== -1) S.bp.splice(i, 1);
-  else { if (S.bp.length >= MAX_PICKS) S.bp.shift(); S.bp.push(key); }
-  syncNick(); renderChips();
-}
-function removeBoard(i){
-  if (i < 0 || i >= S.bp.length) return;
-  S.bp.splice(i, 1);
-  syncNick(); renderChips();
-}
-function startMatching(){
-  if (isLocked()) return;
-  setNotice("");
-  if (S.unitMode === "same_unit" && !S.units.length) { setNotice(t("needUnit")); return; }
-  syncNick(); renderMatchTags();
-  if (!S.sock || S.sock.readyState !== 1) { connect(true); setNotice(t("noServer")); return; }
-  setScreen("matching");
-  send(lobbyPayload("join_queue"));
-}
-function resetRoom(){ S.room = null; S.partner = ""; S.ended = false; S.outbox = []; }
+    function setQuotaLocked(locked) {
+      if (locked) {
+        localStorage.setItem(QUOTA_LOCK_STORAGE_KEY, "1");
+      } else {
+        localStorage.removeItem(QUOTA_LOCK_STORAGE_KEY);
+      }
+      applyQuotaLockUI();
+      if (!locked) {
+        loadBoardPosts();
+        connectWebSocket(true);
+      }
+    }
 
-/* ---------- chat ---------- */
-function scrollMsgs(){ var b = $("msgs"); b.scrollTop = b.scrollHeight; }
-function sysMsg(text){
-  var d = document.createElement("div"); d.className = "sys"; d.textContent = text;
-  $("msgs").appendChild(d); scrollMsgs();
-}
-function addMsg(nick, text, mine, pending){
-  var box = $("msgs");
-  var n = document.createElement("div"); n.className = "who-name" + (mine ? " me" : "");
-  n.textContent = mine ? nick + t("me") : nick;
-  var b = document.createElement("div"); b.className = "msg " + (mine ? "me" : "them") + (pending ? " pending" : "");
-  b.textContent = text;
-  box.appendChild(n); box.appendChild(b); scrollMsgs();
-  return b;
-}
-function showTyping(on){
-  var bar = $("typingBar");
-  clearTimeout(S.typingHide);
-  if (on && !S.ended) {
-    bar.classList.remove("hidden"); scrollMsgs();
-    S.typingHide = setTimeout(function(){ bar.classList.add("hidden"); }, 1800);
-  } else bar.classList.add("hidden");
-}
-function enterRoom(roomId, peer, isRejoin){
-  var same = !!(isRejoin && S.room && S.room === roomId);
-  S.room = roomId;
-  S.partner = peer || S.partner || t("partnerDefault");
-  S.ended = false; S.lastTyping = 0;
-  if (S.tab !== "random") S.tab = "random";
-  $("partnerName").textContent = S.partner;
-  $("myNickSub").textContent = t("myNickPrefix") + S.nick;
-  $("partnerDot").className = "dot on";
-  $("endedBar").classList.add("hidden");
-  $("chatForm").classList.remove("hidden");
-  $("chatInput").disabled = false; $("sendBtn").disabled = false;
-  showTyping(false);
-  if (!same) {
-    $("msgs").innerHTML = ""; $("chatInput").value = "";
-    setScreen("chat");
-    sysMsg(S.partner + t("connectedSuffix"));
-    sysMsg(t("tip"));
-  } else {
-    setScreen("chat");
-    sysMsg(t("rejoined"));
-  }
-  flushOutbox();
-}
-function endChat(reason){
-  if (S.ended) return;
-  S.ended = true; S.outbox = [];
-  showTyping(false);
-  $("partnerDot").className = "dot";
-  sysMsg(reason || t("partnerLeft"));
-  $("endedBar").classList.remove("hidden");
-  $("chatForm").classList.add("hidden");
-  $("chatInput").disabled = true; $("sendBtn").disabled = true;
-  scrollMsgs();
-}
-function leaveRoom(){ send({ type:"leave_room" }); resetRoom(); setScreen("lobby"); }
-function rematch(){
-  if (isLocked()) return;
-  if (S.unitMode === "same_unit" && !S.units.length) { resetRoom(); setScreen("lobby"); setNotice(t("needUnit")); return; }
-  syncNick(); resetRoom(); setScreen("matching");
-  send(lobbyPayload("rematch"));
-}
-function toLobby(){ send(lobbyPayload("set_lobby")); resetRoom(); setScreen("lobby"); }
-function onChatSubmit(e){
-  e.preventDefault();
-  if (isLocked() || S.ended) return;
-  var inp = $("chatInput"), text = (inp.value || "").trim();
-  if (!text) return;
-  var payload = { type:"chat_msg", text:text };
-  var ok = send(payload);
-  var el = addMsg(S.nick, text, true, !ok);
-  if (!ok) { S.outbox.push({ payload:payload, el:el }); connect(true); }
-  inp.value = ""; inp.focus();
-}
-function onChatTyping(){
-  if (isLocked() || S.ended) return;
-  if (!($("chatInput").value || "").trim()) return;
-  var now = Date.now();
-  if (now - S.lastTyping < 900) return;
-  S.lastTyping = now;
-  send({ type:"typing", isTyping:true });
-}
+    function applyQuotaLockUI() {
+      var lockEl = document.getElementById("quotaLockView");
+      var randomWrap = document.getElementById("randomModeWrapper");
+      var boardView = document.getElementById("boardView");
+      var tabsEl = document.getElementById("topModeTabs");
+      var headingEl = document.getElementById("quotaLockHeading");
+      var descEl = document.getElementById("quotaLockDesc");
 
-/* ---------- board ---------- */
-function setBoardNotice(msg){
-  var el = $("boardNotice"); el.textContent = msg || ""; el.classList.toggle("hidden", !msg);
-}
-async function api(path, opts){
-  var res = await fetch(WORKER_BASE_URL + path, opts);
-  var data = null; try { data = await res.json(); } catch(_) {}
-  if (res.status === 429 && !(data && data.error === "LOCKED")) { lockQuota(); throw new Error("quota"); }
-  if (!res.ok || !data || !data.ok) { var er = new Error("fail"); er.code = data && data.error; throw er; }
-  return data;
-}
-function postJson(path, body){
-  return api(path, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) });
-}
-function boardStale(){ return Date.now() - S.postsAt > BOARD_STALE_MS; }
-async function loadBoard(){
-  if (isLocked() || S.loadingBoard) return;
-  S.loadingBoard = true;
-  try {
-    var d = await api("/board", { cache:"no-store" });
-    if (Array.isArray(d.posts)) { S.posts = d.posts; S.postsAt = Date.now(); setBoardNotice(""); renderBoardAll(); }
-  } catch(e) { if (!isLocked()) setBoardNotice(t("rtError")); }
-  finally { S.loadingBoard = false; }
-}
-function hasDraft(){
-  var a = document.activeElement;
-  if (a && a.classList && a.classList.contains("cinput")) return true;
-  var found = false;
-  document.querySelectorAll(".cinput").forEach(function(i){ if ((i.value || "").trim()) found = true; });
-  return found;
-}
-function cmtHtml(c, post, mine){
-  var canDel = c.authorId === clientId || mine;
-  var btn = "";
-  if (c.id && (canDel || S.admin)) {
-    btn = '<button type="button" class="x" data-act="' + (S.admin && !canDel ? "admCmtDel" : "cmtDel") + '" data-p="' + esc(post.id) + '" data-c="' + esc(c.id) + '">' + esc(t("del")) + '</button>';
-  }
-  return '<div class="cmt"><div class="h"><span>' + esc(c.authorNick || t("defaultNick")) +
-    '<span class="tm">' + esc(ago(c.createdAt)) + '</span></span>' + btn +
-    '</div><div class="t">' + esc(c.text) + '</div></div>';
-}
-function postHtml(p, pinned){
-  var mine = p.authorId === clientId;
-  var keys = postKeys(p);
-  var badge = keys.length ? keys.map(keyLabel).join(" · ") : t("other");
-  var cs = Array.isArray(p.comments) ? p.comments : [];
-  var exp = !!S.expanded[p.id];
-  var vis = (!exp && cs.length > 3) ? cs.slice(-3) : cs;
-  var pid = esc(p.id);
-  var ch = "";
-  if (!cs.length) ch = '<div class="sub" style="margin:0">' + esc(t("noComment")) + '</div>';
-  else {
-    if (cs.length > 3) ch += '<button type="button" class="link" data-act="toggleCmt" data-p="' + pid + '">' + esc(exp ? t("collapse") : t("expand", cs.length)) + '</button>';
-    ch += vis.map(function(c){ return cmtHtml(c, p, mine); }).join("");
-  }
-  var delBtn = "";
-  if (mine) delBtn = '<button type="button" class="btn soft-danger sm" data-act="postDel" data-p="' + pid + '">' + esc(t("del")) + '</button>';
-  else if (S.admin) delBtn = '<button type="button" class="btn admdel sm" data-act="admPostDel" data-p="' + pid + '">' + esc(t("del")) + '</button>';
-  return '<article class="card post' + (pinned ? " mine" : "") + (p.cp ? " cp" : "") + '">' +
-    '<div class="post-top"><div class="post-meta">' +
-      (p.cp ? '<span class="badge cp">' + esc(t("cpBadge")) + '</span>' : "") +
-      (pinned ? '<span class="badge pin">' + esc(t("pinned")) + '</span>' : "") +
-      (p.lang && CODE[p.lang] ? '<span class="badge">' + CODE[p.lang] + '</span>' : "") +
-      '<span class="badge">' + esc(badge) + '</span><span class="nick">' + esc(p.nick) + '</span>' +
-      '<span class="time">' + esc(ago(p.createdAt)) + '</span></div>' +
-      delBtn +
-    '</div>' +
-    '<p>' + esc(p.content) + '</p>' +
-    '<div class="comments"><div class="label" style="margin:0">' + esc(t("commentCount", cs.length)) + '</div>' + ch +
-      '<form class="cform" data-p="' + pid + '"><input class="cinput" id="ci-' + pid + '" maxlength="200" placeholder="' + esc(t("commentPh")) + '" autocomplete="off" />' +
-      '<button type="submit" class="btn primary sm">' + esc(t("commentSubmit")) + '</button></form>' +
-    '</div></article>';
-}
-function renderBoardAll(force){
-  if (!force && hasDraft()) { S.boardDirty = true; return; }
-  S.boardDirty = false;
-  var view = $("view-board"), top = view.scrollTop;
-  function matchF(p){
-    if (S.fL && p.lang !== S.fL) return false;
-    if (!S.fU) return true;
-    return postKeys(p).some(function(k){ return S.fM ? k === mkKey(S.fU, S.fM) : keyUnit(k) === S.fU; });
-  }
-  var mine = S.posts.filter(function(p){ return p.authorId === clientId; });
-  var others = S.posts.filter(function(p){ return p.authorId !== clientId && matchF(p); });
-  var cpHiddenN = 0;
-  if (!S.showCp) {
-    var keep = function(p){ if (p.cp) { cpHiddenN++; return false; } return true; };
-    others = others.filter(keep);
-  } else {
-    cpHiddenN = others.filter(function(p){ return p.cp; }).length;
-  }
-  var cpAll = S.posts.filter(function(p){ return p.cp && p.authorId !== clientId && matchF(p); }).length;
-  var bar = $("cpBar");
-  bar.classList.toggle("hidden", !cpAll);
-  $("cpBarText").textContent = S.showCp ? t("cpShowing", cpAll) : t("cpHidden", cpAll);
-  $("cpBarBtn").textContent = S.showCp ? t("cpHideBtn") : t("cpShowBtn");
-  $("cpToggle").classList.toggle("on", S.cpOn);
-  $("boardCount").textContent = t("boardCount", mine.length + others.length);
-  $("myPosts").innerHTML = mine.map(function(p){ return postHtml(p, true); }).join("");
-  $("allPosts").innerHTML = (!mine.length && !others.length)
-    ? '<div class="empty">' + esc(t("boardEmpty")) + '</div>'
-    : others.map(function(p){ return postHtml(p, false); }).join("");
-  renderAdmin();
-  view.scrollTop = top;
-}
-async function createPost(e){
-  e.preventDefault();
-  if (isLocked() || S.submitting) return;
-  setBoardNotice("");
-  var inp = $("postInput"), content = (inp.value || "").trim();
-  if (!content) { setBoardNotice(t("needContent")); inp.focus(); return; }
-  syncNick();
-  S.submitting = true; $("postBtn").disabled = true;
-  try {
-    var d = await postJson("/board", { authorId:clientId, nick:boardNick(), units:S.bp.slice(0, MAX_PICKS), cp:S.cpOn, lang:S.postLang || S.lang, content:content });
-    S.posts = d.posts; S.postsAt = Date.now(); inp.value = ""; S.cpOn = false; renderBoardAll(true);
-  } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
-  finally { S.submitting = false; $("postBtn").disabled = false; }
-}
-async function addComment(form){
-  if (isLocked()) return;
-  var pid = form.getAttribute("data-p"), inp = form.querySelector("input");
-  var text = (inp.value || "").trim();
-  if (!text) return;
-  syncNick();
-  try {
-    var d = await postJson("/board/comment", { postId:pid, authorId:clientId, authorNick:boardNick(), text:text });
-    S.posts = d.posts; S.postsAt = Date.now(); S.expanded[pid] = true; inp.value = "";
-    renderBoardAll(true);
-  } catch(_) { if (!isLocked()) setBoardNotice(t("rtError")); }
-}
-function admNotice(msg){ var el = $("admNotice"); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); }
-function renderAdmin(){
-  var want = S.admin || location.hash === "#admin";
-  $("admCard").classList.toggle("hidden", !want);
-  $("admKey").placeholder = t("admKeyPh");
-  $("admLoginBtn").textContent = t("admLoginBtn");
-  $("admLogin").classList.toggle("hidden", S.admin);
-  $("admOn").classList.toggle("hidden", !S.admin);
-  $("admOnText").textContent = t("admOnText");
-  $("admOutBtn").textContent = t("admOut");
-}
-function admError(e){
-  if (e && e.code === "LOCKED") { admNotice(t("admLocked")); return; }
-  if (e && e.code === "BAD_KEY") { admNotice(t("admBad")); admOff(); return; }
-  if (!isLocked()) setBoardNotice(t("rtError"));
-}
-function admOff(){
-  S.admin = false; S.adminKey = "";
-  try { sessionStorage.removeItem(ADMIN_SS); } catch(_) {}
-  renderBoardAll(true);
-}
-async function admLogin(){
-  if (isLocked()) return;
-  var key = ($("admKey").value || "").trim();
-  if (!key) return;
-  admNotice("");
-  try {
-    await postJson("/admin/check", { adminKey:key });
-    S.admin = true; S.adminKey = key; $("admKey").value = "";
-    try { sessionStorage.setItem(ADMIN_SS, key); } catch(_) {}
-    toast(t("admOk")); renderBoardAll(true);
-  } catch(e) { admError(e); }
-}
-function askDelete(action){ S.pendingDel = action; $("confirmMsg").textContent = action.adm ? t("admDelConfirm") : t("confirmDel"); $("confirm").classList.add("show"); }
-function closeConfirm(){ S.pendingDel = null; $("confirm").classList.remove("show"); }
-async function doDelete(){
-  var a = S.pendingDel; closeConfirm();
-  if (!a || isLocked()) return;
-  try {
-    var d;
-    if (a.adm) d = await postJson("/admin/delete", { postId:a.p, commentId:a.c || "", adminKey:S.adminKey });
-    else if (a.kind === "post") d = await postJson("/board/delete", { postId:a.p, authorId:clientId });
-    else d = await postJson("/board/comment/delete", { postId:a.p, commentId:a.c, authorId:clientId });
-    S.posts = d.posts; S.postsAt = Date.now(); renderBoardAll(true);
-  } catch(e) { if (a.adm) admError(e); else if (!isLocked()) setBoardNotice(t("rtError")); }
-}
+      if (headingEl) headingEl.textContent = t("quotaLockHeading");
+      if (descEl) descEl.innerHTML = t("quotaLockDesc");
+      if (!lockEl) return;
 
-/* ---------- events ---------- */
-document.addEventListener("click", function(e){
-  var el = e.target.closest("[data-act]");
-  if (!el) return;
-  var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
-  switch (act) {
-    case "tab": if (!isLocked()) setTab(v); break;
-    case "unitOpen": S.open = (S.open === v ? null : v); renderChips(); break;
-    case "lobUnit": toggleLobby(mkKey(v)); break;
-    case "pickUnit": toggleBoard(mkKey(v)); break;
-    case "pickMember": toggleBoard(mkKey(v, el.getAttribute("data-m"))); break;
-    case "pickRm": removeBoard(+v); break;
-    case "filterLang": S.fL = v || null; renderLangFilter(); renderBoardAll(true); break;
-    case "filterUnit": S.fU = v || null; S.fM = null; renderFilter(); renderBoardAll(true); break;
-    case "filterMember": S.fM = v || null; renderFilter(); renderBoardAll(true); break;
-    case "cpToggle": S.cpOn = !S.cpOn; $("cpToggle").classList.toggle("on", S.cpOn); break;
-    case "cpShow":
-      if (S.showCp) { S.showCp = false; store.set("enstar_show_cp", "0"); renderBoardAll(true); }
-      else $("cpWarn").classList.add("show");
-      break;
-    case "cpWarnNo": $("cpWarn").classList.remove("show"); break;
-    case "cpWarnYes": $("cpWarn").classList.remove("show"); S.showCp = true; store.set("enstar_show_cp", "1"); renderBoardAll(true); break;
-    case "admLogin": admLogin(); break;
-    case "admLogout": admOff(); break;
-    case "admPostDel": askDelete({ kind:"post", adm:true, p:el.getAttribute("data-p") }); break;
-    case "admCmtDel": askDelete({ kind:"comment", adm:true, p:el.getAttribute("data-p"), c:el.getAttribute("data-c") }); break;
-    case "langMode":
-      S.langMode = v; store.set("enstar_match_lang_mode", v); syncModes(); send(lobbyPayload("set_lobby")); break;
-    case "unitMode":
-      setNotice(""); S.unitMode = v; store.set("enstar_match_unit_mode", v); syncModes(); send(lobbyPayload("set_lobby")); break;
-    case "start": startMatching(); break;
-    case "cancelMatch": send({ type:"cancel_queue" }); setScreen("lobby"); break;
-    case "leave": leaveRoom(); break;
-    case "rematch": rematch(); break;
-    case "toLobby": toLobby(); break;
-    case "refresh":
-      el.classList.add("spin"); setTimeout(function(){ el.classList.remove("spin"); }, 600); if (Date.now() - S.postsAt > 3000) loadBoard(); break;
-    case "toggleCmt": var p = el.getAttribute("data-p"); S.expanded[p] = !S.expanded[p]; renderBoardAll(true); break;
-    case "postDel": askDelete({ kind:"post", p:el.getAttribute("data-p") }); break;
-    case "cmtDel": askDelete({ kind:"comment", p:el.getAttribute("data-p"), c:el.getAttribute("data-c") }); break;
-    case "confirmYes": doDelete(); break;
-    case "confirmNo": closeConfirm(); break;
-  }
-});
-$("postLang").addEventListener("change", function(){ S.postLang = this.value; });
-$("cpWarn").addEventListener("click", function(e){ if (e.target === $("cpWarn")) $("cpWarn").classList.remove("show"); });
-$("confirm").addEventListener("click", function(e){ if (e.target === $("confirm")) closeConfirm(); });
-document.addEventListener("submit", function(e){
-  var f = e.target;
-  if (f.id === "chatForm") onChatSubmit(e);
-  else if (f.id === "postForm") createPost(e);
-  else if (f.classList && f.classList.contains("cform")) { e.preventDefault(); addComment(f); }
-});
-$("chatInput").addEventListener("input", onChatTyping);
-$("chatInput").addEventListener("focus", function(){ setTimeout(scrollMsgs, 180); });
-document.addEventListener("focusout", function(e){
-  if (e.target.classList && e.target.classList.contains("cinput")) {
-    setTimeout(function(){ if (S.boardDirty && !hasDraft()) renderBoardAll(); }, 250);
-  }
-});
-$("langSelect").addEventListener("change", function(){
-  var l = this.value; if (!I18N[l]) return;
-  S.lang = l; store.set("enstar_chat_lang", l); applyI18n();
-  if (isLocked()) return;
-  if (S.screen === "matching") send(lobbyPayload("join_queue"));
-  else if (S.screen === "lobby") send(lobbyPayload("set_lobby"));
-});
-document.addEventListener("visibilitychange", function(){
-  if (document.visibilityState === "visible" && !isLocked()) {
-    S.attempt = 0; S.gaveUp = false;
-    checkAlive();
-    if (S.tab === "board" && boardStale()) loadBoard();
-  }
-});
-window.addEventListener("online", function(){ if (!isLocked()) { S.attempt = 0; S.gaveUp = false; checkAlive(); } });
+      if (isQuotaLocked()) {
+        lockEl.classList.remove("hidden");
+        if (randomWrap) randomWrap.classList.add("hidden");
+        if (boardView) boardView.classList.add("hidden");
+        if (tabsEl) tabsEl.classList.add("hidden");
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        if (pingInterval) {
+          clearInterval(pingInterval);
+          pingInterval = null;
+        }
+        if (socket) {
+          try { socket.close(1000, "quota_locked"); } catch (_) {}
+          socket = null;
+        }
+        setWsBadgeStatus("reconnecting");
+      } else {
+        lockEl.classList.add("hidden");
+        if (tabsEl) tabsEl.classList.remove("hidden");
+        if (currentTopTab === "board") {
+          if (boardView) boardView.classList.remove("hidden");
+          if (randomWrap) randomWrap.classList.add("hidden");
+        } else {
+          if (randomWrap) randomWrap.classList.remove("hidden");
+          if (boardView) boardView.classList.add("hidden");
+        }
+      }
+      syncChatViewportHeight();
+    }
 
-/* 키보드가 올라와도 입력창이 가려지지 않도록 화면 높이를 실제 보이는 영역에 맞춘다 */
-function fitHeight(){
-  var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-  document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
-  if (window.scrollY) window.scrollTo(0, 0);
-  if (S.screen === "chat") scrollMsgs();
-}
-window.addEventListener("resize", fitHeight);
-if (window.visualViewport) {
-  window.visualViewport.addEventListener("resize", fitHeight);
-  window.visualViewport.addEventListener("scroll", fitHeight);
-}
+    function handleQuotaResponseStatus(status) {
+      if (status === 429) {
+        setQuotaLocked(true);
+        return true;
+      }
+      return false;
+    }
 
-/* ---------- boot ---------- */
-var sl = store.get("enstar_chat_lang"); if (sl && I18N[sl]) S.lang = sl;
-var sm = store.get("enstar_match_lang_mode"); if (sm === "all" || sm === "same") S.langMode = sm;
-if (store.get("enstar_show_cp") === "1") S.showCp = true;
-try { var ak = sessionStorage.getItem(ADMIN_SS); if (ak && location.hash === "#admin") { S.admin = true; S.adminKey = ak; } } catch(_) {}
-window.addEventListener("hashchange", function(){ renderAdmin(); });
-var su = store.get("enstar_match_unit_mode"); if (su === "all" || su === "same_unit") S.unitMode = su;
-$("langSelect").value = S.lang;
-fitHeight();
-applyI18n();
-render();
-if (isLocked()) { scheduleUnlock(); }
-else { connect(); }
-})();
-</script>
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getUnitDisplayLabel(unitKey) {
+      return unitKey === OTHER_OPTION_KEY ? t("otherUnitLabel") : unitKey;
+    }
+
+    function formatSelectedLabel(units) {
+      return (!units || !units.length) ? "" : units.map(getUnitDisplayLabel).join(" · ");
+    }
+
+    function formatChatNickname(unitsOrLabel) {
+      var label = Array.isArray(unitsOrLabel) ? formatSelectedLabel(unitsOrLabel) : String(unitsOrLabel || "");
+      return label ? (label + " P") : t("defaultMyNick");
+    }
+
+    function shouldDeferBoardRender() {
+      var activeEl = document.activeElement;
+      if (activeEl && activeEl.id && activeEl.id.indexOf("commentInput-") === 0) {
+        return true;
+      }
+      var hasDraft = false;
+      document.querySelectorAll('input[id^="commentInput-"]').forEach(function(inp) {
+        if ((inp.value || "").trim().length > 0) {
+          hasDraft = true;
+        }
+      });
+      if (hasDraft) return true;
+      if (currentTopTab === "board" && window.scrollY > 120) {
+        return true;
+      }
+      return false;
+    }
+
+    function syncAdminButtonUI() {
+      var btn = document.getElementById("adminAuthBtn");
+      var label = document.getElementById("adminAuthLabel");
+      if (!btn || !label) return;
+
+      if (isAdminVerified && savedAdminKey) {
+        label.textContent = t("adminActiveBtn");
+        btn.className = "px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-extrabold transition inline-flex items-center gap-1 cursor-pointer";
+      } else {
+        label.textContent = t("adminBtn");
+        btn.className = "px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-extrabold transition inline-flex items-center gap-1 cursor-pointer";
+      }
+    }
+
+    function openAdminModal() {
+      if (isQuotaLocked()) return;
+      var modal = document.getElementById("adminModal");
+      var input = document.getElementById("adminKeyInput");
+      var errEl = document.getElementById("adminModalError");
+      var logoutBtn = document.getElementById("adminLogoutBtn");
+      if (!modal || !input) return;
+
+      document.getElementById("adminModalTitle").textContent = t("adminModalTitle");
+      document.getElementById("adminModalDesc").textContent = t("adminModalDesc");
+      input.placeholder = t("adminKeyPlaceholder");
+      input.value = savedAdminKey || "";
+      if (errEl) {
+        errEl.textContent = "";
+        errEl.classList.add("hidden");
+      }
+      if (logoutBtn) {
+        logoutBtn.textContent = t("adminLogout");
+        logoutBtn.classList.toggle("hidden", !(isAdminVerified && savedAdminKey));
+      }
+
+      modal.classList.remove("hidden");
+      setTimeout(function() { input.focus(); }, 50);
+    }
+
+    function closeAdminModal() {
+      var modal = document.getElementById("adminModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function verifyAndSetAdminKey(keyToVerify, showErrorInModal) {
+      if (isQuotaLocked()) return false;
+      var trimmed = String(keyToVerify || "");
+      if (!trimmed) {
+        clearAdminKey();
+        return false;
+      }
+
+      try {
+        var res = await fetch(WORKER_BASE_URL + "/board/admin/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ adminKey: trimmed })
+        });
+        if (handleQuotaResponseStatus(res.status)) return false;
+        if (!res.ok) {
+          throw new Error("AUTH_FAILED");
+        }
+        var data = await res.json();
+        if (data && data.ok) {
+          savedAdminKey = trimmed;
+          isAdminVerified = true;
+          sessionStorage.setItem("enstar_admin_key", trimmed);
+          syncAdminButtonUI();
+          renderBoardPosts();
+          return true;
+        }
+      } catch (e) {}
+
+      isAdminVerified = false;
+      if (showErrorInModal) {
+        var errEl = document.getElementById("adminModalError");
+        if (errEl) {
+          errEl.textContent = t("adminInvalidKey");
+          errEl.classList.remove("hidden");
+        }
+      }
+      syncAdminButtonUI();
+      renderBoardPosts();
+      return false;
+    }
+
+    async function submitAdminKey() {
+      var input = document.getElementById("adminKeyInput");
+      if (!input) return;
+      var ok = await verifyAndSetAdminKey(input.value, true);
+      if (ok) {
+        closeAdminModal();
+      }
+    }
+
+    function clearAdminKey() {
+      savedAdminKey = "";
+      isAdminVerified = false;
+      sessionStorage.removeItem("enstar_admin_key");
+      syncAdminButtonUI();
+      renderBoardPosts();
+      closeAdminModal();
+    }
+
+    function openConfirmDeleteModal(action) {
+      pendingDeleteAction = action;
+      var modal = document.getElementById("confirmDeleteModal");
+      var msgEl = document.getElementById("confirmDeleteMessage");
+      if (msgEl) msgEl.textContent = t("confirmDeleteMsg");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeConfirmDeleteModal() {
+      pendingDeleteAction = null;
+      var modal = document.getElementById("confirmDeleteModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function proceedDeleteAction() {
+      var action = pendingDeleteAction;
+      closeConfirmDeleteModal();
+      if (!action) return;
+
+      if (action.kind === "post") {
+        await executeDeleteBoardPost(action.postId, action.useAdmin);
+      } else if (action.kind === "comment") {
+        await executeDeleteBoardComment(action.postId, action.commentId);
+      }
+    }
+
+    function toggleCommentsExpand(postId) {
+      expandedPostIds[postId] = !expandedPostIds[postId];
+      renderBoardPosts();
+    }
+
+    function setWsBadgeStatus(status) {
+      var badge = document.getElementById("wsBadge");
+      if (!badge) return;
+      if (status === "open") {
+        badge.textContent = t("wsConnected");
+        badge.className = "text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+      } else if (status === "reconnecting") {
+        badge.textContent = t("wsDisconnected");
+        badge.className = "text-[10px] font-bold px-2 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200";
+      } else {
+        badge.textContent = t("wsConnecting");
+        badge.className = "text-[10px] font-bold px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200";
+      }
+    }
+
+    function switchTopTab(tab) {
+      if (isQuotaLocked()) return;
+      currentTopTab = tab === "board" ? "board" : "random";
+
+      var randomBtn = document.getElementById("tabRandomBtn");
+      var boardBtn = document.getElementById("tabBoardBtn");
+      var randomWrap = document.getElementById("randomModeWrapper");
+      var boardView = document.getElementById("boardView");
+
+      if (currentTopTab === "board") {
+        randomWrap.classList.add("hidden");
+        boardView.classList.remove("hidden");
+        boardBtn.className = "flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-500 text-white shadow-2xs";
+        randomBtn.className = "flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-50 text-sky-800 border border-sky-100 hover:bg-sky-100/70";
+        if (!boardPosts.length) {
+          loadBoardPosts();
+        }
+        syncSelectionStateUI();
+        syncAdminButtonUI();
+        renderBoardUnitGrid();
+        renderBoardFilterChips();
+        renderBoardPosts();
+      } else {
+        boardView.classList.add("hidden");
+        randomWrap.classList.remove("hidden");
+        randomBtn.className = "flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-500 text-white shadow-2xs";
+        boardBtn.className = "flex-1 py-2 rounded-xl text-xs font-extrabold transition bg-sky-50 text-sky-800 border border-sky-100 hover:bg-sky-100/70";
+        renderUnitButtons();
+        syncSelectionStateUI();
+      }
+      syncChatViewportHeight();
+    }
+
+    function scrollChatToBottom() {
+      var box = document.getElementById("chatMessages");
+      if (!box) return;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function scrollChatToBottomDelayed() {
+      if (chatScrollTimer) clearTimeout(chatScrollTimer);
+      chatScrollTimer = setTimeout(scrollChatToBottom, 180);
+    }
+
+    function syncChatViewportHeight() {
+      var bodyEl = document.body;
+      var mainEl = document.getElementById("mainContainer");
+      var headerEl = document.getElementById("mainHeader");
+      var chatViewEl = document.getElementById("chatView");
+      if (!bodyEl || !mainEl || !chatViewEl) return;
+
+      if (!isQuotaLocked() && currentTopTab === "random" && currentScreen === "chat") {
+        var vv = window.visualViewport;
+        var availableHeight = vv ? vv.height : window.innerHeight;
+        var headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
+        var roomHeight = Math.max(320, Math.round(availableHeight - headerHeight - 20));
+
+        bodyEl.classList.remove("min-h-dvh");
+        bodyEl.classList.add("h-dvh", "overflow-hidden");
+        mainEl.classList.remove("pt-4", "pb-6");
+        mainEl.classList.add("pt-2.5", "pb-2.5", "flex-1");
+        chatViewEl.style.height = roomHeight + "px";
+        chatViewEl.style.maxHeight = roomHeight + "px";
+        scrollChatToBottom();
+      } else {
+        bodyEl.classList.remove("h-dvh", "overflow-hidden");
+        bodyEl.classList.add("min-h-dvh");
+        mainEl.classList.remove("pt-2.5", "pb-2.5");
+        mainEl.classList.add("pt-4", "pb-6");
+        chatViewEl.style.height = "";
+        chatViewEl.style.maxHeight = "";
+      }
+    }
+
+    function syncSelectionStateUI() {
+      myNickname = formatChatNickname(selectedUnits);
+      var previewEl = document.getElementById("unitPreview");
+      if (previewEl) previewEl.textContent = myNickname;
+      var boardPreviewEl = document.getElementById("boardNickPreview");
+      if (boardPreviewEl) boardPreviewEl.textContent = myNickname;
+    }
+
+    function syncMatchLangModeUI() {
+      var allBtn = document.getElementById("matchLangAllBtn");
+      var sameBtn = document.getElementById("matchLangSameBtn");
+      if (!allBtn || !sameBtn) return;
+
+      allBtn.textContent = t("matchLangAll");
+      sameBtn.textContent = t("matchLangSame");
+
+      if (matchLangMode === "all") {
+        allBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white";
+        sameBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700";
+      } else {
+        allBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700";
+        sameBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white";
+      }
+
+      var matchingLangInfo = document.getElementById("matchingLangInfo");
+      if (matchingLangInfo) {
+        matchingLangInfo.textContent = matchLangMode === "all" ? t("matchingLangScopeAll") : t("matchingLangScopeSame");
+      }
+    }
+
+    function syncMatchUnitModeUI() {
+      var allBtn = document.getElementById("matchUnitAllBtn");
+      var sameBtn = document.getElementById("matchUnitSameBtn");
+      if (!allBtn || !sameBtn) return;
+
+      allBtn.textContent = t("matchUnitAll");
+      sameBtn.textContent = t("matchUnitSame");
+
+      if (matchUnitMode === "same_unit") {
+        sameBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white";
+        allBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700";
+      } else {
+        allBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-sky-500 text-white";
+        sameBtn.className = "px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-sky-700";
+      }
+
+      var matchingUnitInfo = document.getElementById("matchingUnitInfo");
+      if (matchingUnitInfo) {
+        matchingUnitInfo.textContent = matchUnitMode === "same_unit" ? t("matchingUnitScopeSame") : t("matchingUnitScopeAll");
+      }
+    }
+
+    function setMatchLangMode(mode) {
+      if (isQuotaLocked()) return;
+      if (mode !== "all" && mode !== "same") return;
+      matchLangMode = mode;
+      localStorage.setItem("enstar_match_lang_mode", mode);
+      syncMatchLangModeUI();
+      sendWs({
+        type: "set_lobby",
+        nick: myNickname,
+        units: selectedUnits,
+        lang: currentLang,
+        matchLangMode: matchLangMode,
+        matchUnitMode: matchUnitMode
+      });
+    }
+
+    function setMatchUnitMode(mode) {
+      if (isQuotaLocked()) return;
+      if (mode !== "all" && mode !== "same_unit") return;
+      setLobbyNotice("");
+      matchUnitMode = mode;
+      localStorage.setItem("enstar_match_unit_mode", mode);
+      syncMatchUnitModeUI();
+      sendWs({
+        type: "set_lobby",
+        nick: myNickname,
+        units: selectedUnits,
+        lang: currentLang,
+        matchLangMode: matchLangMode,
+        matchUnitMode: matchUnitMode
+      });
+    }
+
+    function updateOnlineCountDisplay() {
+      var el = document.getElementById("onlineCountText");
+      if (el) el.textContent = t("onlineCount", onlineUserCount);
+    }
+
+    function updatePartnerStatusIndicator(active) {
+      var dot = document.getElementById("partnerStatusDot");
+      if (!dot) return;
+      dot.className = active
+        ? "w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+        : "w-2 h-2 rounded-full bg-slate-300 shrink-0";
+    }
+
+    function showPartnerTyping(isTyping) {
+      var bar = document.getElementById("typingIndicatorBar");
+      var textEl = document.getElementById("typingIndicatorText");
+      if (!bar || !textEl) return;
+
+      if (partnerTypingHideTimer) {
+        clearTimeout(partnerTypingHideTimer);
+        partnerTypingHideTimer = null;
+      }
+
+      if (isTyping && !isChatEnded) {
+        textEl.textContent = t("typingText");
+        bar.classList.remove("hidden");
+        scrollChatToBottom();
+        partnerTypingHideTimer = setTimeout(function() {
+          bar.classList.add("hidden");
+        }, 1800);
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    function flushPendingOutbox() {
+      if (isQuotaLocked()) return;
+      if (!socket || socket.readyState !== WebSocket.OPEN || !pendingOutbox.length) return;
+      while (pendingOutbox.length > 0) {
+        var item = pendingOutbox.shift();
+        socket.send(JSON.stringify(item));
+      }
+    }
+
+    function sendWs(payload, queueIfDisconnected) {
+      if (isQuotaLocked()) return false;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(payload));
+        return true;
+      }
+      if (queueIfDisconnected && !isChatEnded) {
+        pendingOutbox.push(payload);
+        connectWebSocket(true);
+      }
+      return false;
+    }
+
+    function sendTypingSignal(isTyping) {
+      if (isQuotaLocked() || isChatEnded || !isTyping) return;
+      var now = Date.now();
+      if (now - lastTypingSentAt < 900) return;
+      lastTypingSentAt = now;
+      sendWs({ type: "typing", isTyping: true }, false);
+    }
+
+    function handleChatInputTyping() {
+      if (isQuotaLocked() || isChatEnded) return;
+      var input = document.getElementById("chatInput");
+      var val = (input && input.value ? input.value : "").trim();
+      if (val.length > 0) sendTypingSignal(true);
+    }
+
+    function applyLanguageTexts() {
+      document.documentElement.lang = t("htmlLang");
+      document.title = t("pageTitle");
+      document.getElementById("appTitle").textContent = t("appTitle");
+      document.getElementById("tabRandomLabel").textContent = t("tabRandom");
+      document.getElementById("tabBoardLabel").textContent = t("tabBoard");
+      document.getElementById("lobbyHeading").textContent = t("lobbyHeading");
+      document.getElementById("lobbySubheading").innerHTML = t("lobbySubheading");
+      document.getElementById("selectedUnitLabel").textContent = t("selectedUnitLabel");
+      document.getElementById("matchLangLabel").textContent = t("matchLangLabel");
+      document.getElementById("matchUnitLabel").textContent = t("matchUnitLabel");
+      document.getElementById("startMatchLabel").textContent = t("startMatch");
+      document.getElementById("matchingHeading").textContent = t("matchingHeading");
+      document.getElementById("matchingSubheading").textContent = t("matchingSubheading");
+      document.getElementById("cancelMatchBtn").textContent = t("cancelMatch");
+      document.getElementById("leaveRoomBtn").textContent = t("leaveRoom");
+      document.getElementById("typingIndicatorText").textContent = t("typingText");
+      document.getElementById("chatEndedText").textContent = t("chatEnded");
+      document.getElementById("rematchBtn").textContent = t("rematch");
+      document.getElementById("changeUnitBtn").textContent = t("changeUnit");
+      document.getElementById("chatInput").placeholder = t("inputPlaceholder");
+      document.getElementById("sendMsgBtn").textContent = t("send");
+
+      document.getElementById("boardHeading").textContent = t("boardHeading");
+      document.getElementById("boardSubheading").textContent = t("boardSubheading");
+      document.getElementById("boardRefreshLabel").textContent = t("boardRefresh");
+      document.getElementById("boardNickLabel").textContent = t("boardNickLabel");
+      document.getElementById("boardUnitSelectHint").textContent = t("boardUnitSelectHint");
+      document.getElementById("boardContentInput").placeholder = t("boardContentPlaceholder");
+      document.getElementById("boardSubmitBtn").textContent = t("boardSubmit");
+      document.getElementById("boardFilterLabel").textContent = t("boardFilterLabel");
+
+      var quotaHeadingEl = document.getElementById("quotaLockHeading");
+      var quotaDescEl = document.getElementById("quotaLockDesc");
+      if (quotaHeadingEl) quotaHeadingEl.textContent = t("quotaLockHeading");
+      if (quotaDescEl) quotaDescEl.innerHTML = t("quotaLockDesc");
+
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        setWsBadgeStatus("open");
+      } else if (socket && socket.readyState === WebSocket.CONNECTING) {
+        setWsBadgeStatus("connecting");
+      } else {
+        setWsBadgeStatus("reconnecting");
+      }
+
+      syncAdminButtonUI();
+      renderUnitButtons();
+      renderBoardUnitGrid();
+      syncSelectionStateUI();
+      syncMatchLangModeUI();
+      syncMatchUnitModeUI();
+      renderBoardFilterChips();
+      if (!shouldDeferBoardRender()) {
+        renderBoardPosts();
+      }
+
+      document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
+      document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
+      document.getElementById("partnerNickHeader").textContent = partnerNickname || t("defaultPartner");
+      updateOnlineCountDisplay();
+    }
+
+    function changeLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem("enstar_chat_lang", lang);
+      applyLanguageTexts();
+      if (isQuotaLocked()) return;
+      if (currentScreen === "matching") {
+        sendWs({
+          type: "join_queue",
+          nick: myNickname,
+          units: selectedUnits,
+          lang: currentLang,
+          matchLangMode: matchLangMode,
+          matchUnitMode: matchUnitMode
+        });
+      } else if (currentScreen === "lobby") {
+        sendWs({
+          type: "set_lobby",
+          nick: myNickname,
+          units: selectedUnits,
+          lang: currentLang,
+          matchLangMode: matchLangMode,
+          matchUnitMode: matchUnitMode
+        });
+      }
+    }
+
+    function setLobbyNotice(msg) {
+      var el = document.getElementById("lobbyNotice");
+      if (!el) return;
+      if (!msg) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      } else {
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+    }
+
+    function renderUnitButtons() {
+      var grid = document.getElementById("unitGrid");
+      if (!grid) return;
+      var html = "";
+
+      LOGO_UNITS.forEach(function(unit) {
+        var idx = selectedUnits.indexOf(unit);
+        var isSelected = idx !== -1;
+        var badgeText = isSelected ? (idx + 1) : "";
+        var displayLabel = getUnitDisplayLabel(unit);
+
+        html +=
+          '<button type="button" onclick="selectUnit(\'' + unit.replace(/'/g, "\\'") + '\')" class="px-3.5 py-2.5 rounded-xl border text-left transition flex items-center justify-between ' +
+          (isSelected
+            ? "bg-sky-500 text-white border-sky-500 shadow-2xs"
+            : "bg-sky-50/40 hover:bg-sky-50 text-slate-700 border-sky-100") +
+          '">' +
+            '<span class="text-xs font-extrabold truncate">' + escapeHtml(displayLabel) + "</span>" +
+            (isSelected
+              ? '<span class="ml-1.5 inline-flex items-center gap-1 shrink-0 text-[10px] font-extrabold bg-white/20 px-1.5 py-0.5 rounded-md">' + badgeText + ' <i class="fa-solid fa-check text-[9px]"></i></span>'
+              : "") +
+          "</button>";
+      });
+
+      grid.innerHTML = html;
+    }
+
+    function renderBoardUnitGrid() {
+      var grid = document.getElementById("boardUnitGrid");
+      if (!grid) return;
+      var html = "";
+
+      LOGO_UNITS.forEach(function(unit) {
+        var idx = selectedUnits.indexOf(unit);
+        var isSelected = idx !== -1;
+        var badgeText = isSelected ? (idx + 1) : "";
+        var displayLabel = getUnitDisplayLabel(unit);
+
+        html +=
+          '<button type="button" onclick="selectUnit(\'' + unit.replace(/'/g, "\\'") + '\')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 transition inline-flex items-center gap-1 ' +
+          (isSelected
+            ? "bg-sky-500 text-white"
+            : "bg-sky-50 text-slate-600 border border-sky-100 hover:bg-sky-100/70") +
+          '">' +
+            "<span>" + escapeHtml(displayLabel) + "</span>" +
+            (isSelected ? '<span class="text-[10px] opacity-90">(' + badgeText + ")</span>" : "") +
+          "</button>";
+      });
+
+      grid.innerHTML = html;
+    }
+
+    function selectUnit(unit) {
+      if (isQuotaLocked()) return;
+      setLobbyNotice("");
+      var existingIdx = selectedUnits.indexOf(unit);
+
+      if (existingIdx !== -1) {
+        selectedUnits.splice(existingIdx, 1);
+      } else {
+        if (selectedUnits.length >= MAX_SELECTED_UNITS) {
+          selectedUnits.shift();
+        }
+        selectedUnits.push(unit);
+      }
+
+      renderUnitButtons();
+      renderBoardUnitGrid();
+      syncSelectionStateUI();
+      if (currentScreen === "lobby") {
+        sendWs({
+          type: "set_lobby",
+          nick: myNickname,
+          units: selectedUnits,
+          lang: currentLang,
+          matchLangMode: matchLangMode,
+          matchUnitMode: matchUnitMode
+        });
+      }
+    }
+
+    function showScreen(screen) {
+      currentScreen = screen;
+      document.getElementById("lobbyView").classList.toggle("hidden", screen !== "lobby");
+      document.getElementById("matchingView").classList.toggle("hidden", screen !== "matching");
+      document.getElementById("chatView").classList.toggle("hidden", screen !== "chat");
+      syncChatViewportHeight();
+    }
+
+    function appendSystemMessage(text) {
+      var box = document.getElementById("chatMessages");
+      var div = document.createElement("div");
+      div.className = "text-center py-1";
+      div.innerHTML = '<span class="inline-block text-[10px] font-bold text-slate-500 bg-white/90 border border-sky-100 px-2.5 py-1 rounded-full">' + escapeHtml(text) + "</span>";
+      box.appendChild(div);
+      scrollChatToBottom();
+    }
+
+    function appendChatMessage(senderNick, text, isMine) {
+      var box = document.getElementById("chatMessages");
+      var wrapper = document.createElement("div");
+      wrapper.className = isMine ? "flex flex-col items-end" : "flex flex-col items-start";
+
+      var nameEl = document.createElement("span");
+      nameEl.className = "text-[10px] font-bold text-slate-400 px-1 mb-0.5";
+      nameEl.textContent = isMine ? (senderNick + t("meTag")) : senderNick;
+
+      var bubble = document.createElement("div");
+      bubble.className = isMine
+        ? "max-w-[78%] px-3.5 py-2 rounded-2xl rounded-tr-sm bg-sky-500 text-white text-xs font-medium break-words shadow-2xs"
+        : "max-w-[78%] px-3.5 py-2 rounded-2xl rounded-tl-sm bg-white border border-sky-100 text-slate-700 text-xs font-medium break-words shadow-2xs";
+      bubble.textContent = text;
+
+      wrapper.appendChild(nameEl);
+      wrapper.appendChild(bubble);
+      box.appendChild(wrapper);
+      scrollChatToBottom();
+    }
+
+    function enterChatRoom(roomId, peerNick, isRejoin) {
+      var isSameRoomRejoin = Boolean(isRejoin && currentRoomId && currentRoomId === roomId);
+      currentRoomId = roomId;
+      partnerNickname = peerNick || partnerNickname || t("defaultPartner");
+      isChatEnded = false;
+      lastTypingSentAt = 0;
+
+      if (currentTopTab !== "random") {
+        switchTopTab("random");
+      }
+
+      document.getElementById("partnerNickHeader").textContent = partnerNickname;
+      document.getElementById("myNickSubHeader").textContent = t("myNickPrefix") + myNickname;
+      document.getElementById("chatEndedBar").classList.add("hidden");
+      document.getElementById("chatInputForm").classList.remove("hidden");
+      document.getElementById("chatInput").disabled = false;
+      document.getElementById("sendMsgBtn").disabled = false;
+      showPartnerTyping(false);
+      updatePartnerStatusIndicator(true);
+
+      if (!isSameRoomRejoin) {
+        document.getElementById("chatMessages").innerHTML = "";
+        document.getElementById("chatInput").value = "";
+        showScreen("chat");
+        appendSystemMessage(partnerNickname + t("connectedSuffix"));
+        appendSystemMessage(t("roomEtiquetteTip"));
+      } else {
+        showScreen("chat");
+        appendSystemMessage(t("rejoinedNotice"));
+      }
+      flushPendingOutbox();
+    }
+
+    function markChatEnded(reasonText) {
+      if (isChatEnded) return;
+      isChatEnded = true;
+      pendingOutbox = [];
+      showPartnerTyping(false);
+      updatePartnerStatusIndicator(false);
+      appendSystemMessage(reasonText || t("partnerLeft"));
+      document.getElementById("chatEndedBar").classList.remove("hidden");
+      document.getElementById("chatInputForm").classList.add("hidden");
+      document.getElementById("chatInput").disabled = true;
+      document.getElementById("sendMsgBtn").disabled = true;
+      scrollChatToBottom();
+    }
+
+    function startMatching() {
+      if (isQuotaLocked()) return;
+      setLobbyNotice("");
+      if (matchUnitMode === "same_unit" && !selectedUnits.length) {
+        setLobbyNotice(t("needUnitForSameMode"));
+        return;
+      }
+
+      syncSelectionStateUI();
+      document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
+      syncMatchLangModeUI();
+      syncMatchUnitModeUI();
+
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        connectWebSocket(true);
+        setLobbyNotice(t("noServerNotice"));
+        return;
+      }
+
+      showScreen("matching");
+      sendWs({
+        type: "join_queue",
+        nick: myNickname,
+        units: selectedUnits,
+        lang: currentLang,
+        matchLangMode: matchLangMode,
+        matchUnitMode: matchUnitMode
+      });
+    }
+
+    function cancelMatching() {
+      sendWs({ type: "cancel_queue" });
+      showScreen("lobby");
+    }
+
+    function leaveChatRoom() {
+      pendingOutbox = [];
+      sendWs({ type: "leave_room" });
+      currentRoomId = null;
+      partnerNickname = "";
+      isChatEnded = false;
+      showScreen("lobby");
+    }
+
+    function rematchNow() {
+      if (isQuotaLocked()) return;
+      pendingOutbox = [];
+      if (matchUnitMode === "same_unit" && !selectedUnits.length) {
+        currentRoomId = null;
+        partnerNickname = "";
+        isChatEnded = false;
+        showScreen("lobby");
+        setLobbyNotice(t("needUnitForSameMode"));
+        return;
+      }
+
+      syncSelectionStateUI();
+      document.getElementById("matchingMyUnit").textContent = t("matchingUnitPrefix") + myNickname;
+      syncMatchLangModeUI();
+      syncMatchUnitModeUI();
+      currentRoomId = null;
+      partnerNickname = "";
+      isChatEnded = false;
+      showScreen("matching");
+      sendWs({
+        type: "rematch",
+        nick: myNickname,
+        units: selectedUnits,
+        lang: currentLang,
+        matchLangMode: matchLangMode,
+        matchUnitMode: matchUnitMode
+      });
+    }
+
+    function backToLobby() {
+      pendingOutbox = [];
+      sendWs({
+        type: "set_lobby",
+        nick: myNickname,
+        units: selectedUnits,
+        lang: currentLang,
+        matchLangMode: matchLangMode,
+        matchUnitMode: matchUnitMode
+      });
+      currentRoomId = null;
+      partnerNickname = "";
+      isChatEnded = false;
+      showScreen("lobby");
+    }
+
+    function handleSendMessage(event) {
+      event.preventDefault();
+      if (isQuotaLocked() || isChatEnded) return;
+      var input = document.getElementById("chatInput");
+      var text = (input.value || "").trim();
+      if (!text) return;
+
+      sendWs({ type: "chat_msg", text: text }, true);
+      input.value = "";
+      appendChatMessage(myNickname, text, true);
+      input.focus();
+    }
+
+    /* ================= 튕긴 트친 찾기 + 내 글 상단 고정 + 댓글 로직 (서버 연동) ================= */
+    function setBoardNotice(msg) {
+      var el = document.getElementById("boardNotice");
+      if (!el) return;
+      if (!msg) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      } else {
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+    }
+
+    async function loadBoardPosts() {
+      if (isQuotaLocked()) return;
+      try {
+        var res = await fetch(WORKER_BASE_URL + "/board", { cache: "no-store" });
+        if (handleQuotaResponseStatus(res.status)) return;
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var data = await res.json();
+        if (data && data.ok && Array.isArray(data.posts)) {
+          boardPosts = data.posts;
+          setBoardNotice("");
+          if (!shouldDeferBoardRender()) {
+            renderBoardPosts();
+          }
+        }
+      } catch (e) {
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
+      }
+    }
+
+    function refreshBoard() {
+      if (isQuotaLocked()) return;
+      var icon = document.getElementById("boardRefreshIcon");
+      if (icon) {
+        icon.classList.add("fa-spin");
+        setTimeout(function() {
+          icon.classList.remove("fa-spin");
+        }, 350);
+      }
+      loadBoardPosts();
+    }
+
+    function renderBoardFilterChips() {
+      var wrap = document.getElementById("boardFilterChips");
+      if (!wrap) return;
+      var options = ["ALL"].concat(LOGO_UNITS);
+      var html = "";
+
+      options.forEach(function(opt) {
+        var active = boardFilterUnit === opt;
+        var label = opt === "ALL" ? t("boardFilterAll") : getUnitDisplayLabel(opt);
+        html +=
+          '<button type="button" onclick="setBoardFilter(\'' + opt.replace(/'/g, "\\'") + '\')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold shrink-0 transition ' +
+          (active
+            ? "bg-sky-500 text-white"
+            : "bg-sky-50 text-slate-600 border border-sky-100 hover:bg-sky-100/70") +
+          '">' + escapeHtml(label) + "</button>";
+      });
+
+      wrap.innerHTML = html;
+    }
+
+    function setBoardFilter(unitKey) {
+      boardFilterUnit = unitKey;
+      renderBoardFilterChips();
+      renderBoardPosts();
+    }
+
+    function buildPostCardHtml(post, isPinnedMine) {
+      var isMine = post.authorId === myClientId;
+      var canAdminDelete = Boolean(isAdminVerified && savedAdminKey);
+      var showPostDeleteBtn = isMine || canAdminDelete;
+      var postUnits = Array.isArray(post.units) && post.units.length ? post.units : [post.unit || OTHER_OPTION_KEY];
+      var unitBadgeText = formatSelectedLabel(postUnits) || getUnitDisplayLabel(OTHER_OPTION_KEY);
+      var comments = Array.isArray(post.comments) ? post.comments : [];
+      var safePostId = escapeHtml(post.id);
+
+      var isExpanded = Boolean(expandedPostIds[post.id]);
+      var visibleComments = (!isExpanded && comments.length > 3)
+        ? comments.slice(comments.length - 3)
+        : comments;
+
+      var commentsHtml = "";
+      if (!comments.length) {
+        commentsHtml =
+          '<p class="text-[11px] text-slate-400 py-1">' + escapeHtml(t("boardNoComment")) + "</p>";
+      } else {
+        if (comments.length > 3) {
+          var toggleLabel = isExpanded ? t("boardCollapseComments") : t("boardExpandComments", comments.length);
+          commentsHtml +=
+            '<button type="button" onclick="toggleCommentsExpand(\'' + safePostId + '\')" class="text-[11px] font-extrabold text-sky-700 hover:text-sky-900 py-0.5 cursor-pointer">' +
+              escapeHtml(toggleLabel) +
+            "</button>";
+        }
+
+        visibleComments.forEach(function(c) {
+          var safeCommentId = escapeHtml(c.id || "");
+          commentsHtml +=
+            '<div class="bg-sky-50/70 border border-sky-100/80 rounded-xl px-3 py-2 space-y-0.5">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<span class="text-[10px] font-extrabold text-sky-800 truncate">' + escapeHtml(c.authorNick || t("defaultMyNick")) + "</span>" +
+                (canAdminDelete && safeCommentId
+                  ? '<button type="button" onclick="requestDeleteComment(\'' + safePostId + '\', \'' + safeCommentId + '\')" class="text-[10px] font-extrabold text-rose-500 hover:text-rose-700 shrink-0 cursor-pointer">' + escapeHtml(t("boardDelete")) + "</button>"
+                  : "") +
+              "</div>" +
+              '<div class="text-xs text-slate-700 whitespace-pre-wrap break-words">' + escapeHtml(c.text) + "</div>" +
+            "</div>";
+        });
+      }
+
+      var cardBorderClass = isPinnedMine
+        ? "bg-sky-50/60 rounded-2xl p-4 border-2 border-sky-300 soft-card space-y-3"
+        : "bg-white rounded-2xl p-4 border border-sky-100 soft-card space-y-3";
+
+      var useAdminFlag = (!isMine && canAdminDelete) ? "true" : "false";
+
+      return (
+        '<article class="' + cardBorderClass + '">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-1.5 min-w-0 flex-wrap">' +
+              (isPinnedMine
+                ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 shrink-0"><i class="fa-solid fa-thumbtack mr-0.5 text-[9px]"></i>' + escapeHtml(t("boardPinnedTag")) + "</span>"
+                : "") +
+              '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 shrink-0">' + escapeHtml(unitBadgeText) + "</span>" +
+              '<span class="text-xs font-extrabold text-slate-800 truncate">' + escapeHtml(post.nick) + "</span>" +
+            "</div>" +
+            (showPostDeleteBtn
+              ? '<button type="button" onclick="requestDeletePost(\'' + safePostId + '\', ' + useAdminFlag + ')" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 shrink-0 transition cursor-pointer">' + escapeHtml(t("boardDelete")) + "</button>"
+              : "") +
+          "</div>" +
+          '<p class="text-xs text-slate-700 whitespace-pre-wrap break-words">' + escapeHtml(post.content) + "</p>" +
+          '<div class="pt-2 border-t border-sky-100/80 space-y-2">' +
+            '<div class="text-[10px] font-extrabold text-slate-500">' + escapeHtml(t("boardCommentCount", comments.length)) + "</div>" +
+            '<div data-comments-post-id="' + safePostId + '" class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">' + commentsHtml + "</div>" +
+            '<form onsubmit="handleAddBoardComment(event, \'' + safePostId + '\')" class="flex items-center gap-1.5 pt-1">' +
+              '<input type="text" id="commentInput-' + safePostId + '" maxlength="200" placeholder="' + escapeHtml(t("boardCommentPlaceholder")) + '" class="flex-1 min-w-0 border border-sky-100 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 bg-sky-50/30 focus:outline-none focus:border-sky-300" />' +
+              '<button type="submit" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-extrabold transition shrink-0 cursor-pointer">' + escapeHtml(t("boardCommentSubmit")) + "</button>" +
+            "</form>" +
+          "</div>" +
+        "</article>"
+      );
+    }
+
+    function renderBoardPosts(scrollToBottomPostId) {
+      var myListEl = document.getElementById("boardMyPostList");
+      var listEl = document.getElementById("boardPostList");
+      var countBadge = document.getElementById("boardCountBadge");
+      if (!myListEl || !listEl) return;
+
+      var prevWindowScrollY = window.scrollY;
+      var prevCommentScrolls = {};
+      var prevDrafts = {};
+      document.querySelectorAll("[data-comments-post-id]").forEach(function(el) {
+        prevCommentScrolls[el.getAttribute("data-comments-post-id")] = el.scrollTop;
+      });
+      document.querySelectorAll('input[id^="commentInput-"]').forEach(function(inp) {
+        if (inp.value) {
+          prevDrafts[inp.id] = inp.value;
+        }
+      });
+
+      var myPosts = boardPosts.filter(function(p) {
+        return p.authorId === myClientId;
+      });
+
+      var otherFiltered = boardPosts.filter(function(p) {
+        if (p.authorId === myClientId) return false;
+        if (boardFilterUnit === "ALL") return true;
+        var postUnits = Array.isArray(p.units) && p.units.length ? p.units : [p.unit || OTHER_OPTION_KEY];
+        return postUnits.indexOf(boardFilterUnit) !== -1;
+      });
+
+      if (countBadge) {
+        countBadge.textContent = t("boardCount", myPosts.length + otherFiltered.length);
+      }
+
+      var myHtml = "";
+      myPosts.forEach(function(post) {
+        myHtml += buildPostCardHtml(post, true);
+      });
+      myListEl.innerHTML = myHtml;
+
+      if (!otherFiltered.length && !myPosts.length) {
+        listEl.innerHTML =
+          '<div class="bg-white rounded-2xl p-6 border border-sky-100 soft-card text-center text-xs font-bold text-slate-400">' +
+          escapeHtml(t("boardEmpty")) +
+          "</div>";
+      } else {
+        var otherHtml = "";
+        otherFiltered.forEach(function(post) {
+          otherHtml += buildPostCardHtml(post, false);
+        });
+        listEl.innerHTML = otherHtml;
+      }
+
+      Object.keys(prevDrafts).forEach(function(inpId) {
+        var inp = document.getElementById(inpId);
+        if (inp && !inp.value) {
+          inp.value = prevDrafts[inpId];
+        }
+      });
+
+      document.querySelectorAll("[data-comments-post-id]").forEach(function(el) {
+        var pid = el.getAttribute("data-comments-post-id");
+        if (scrollToBottomPostId && pid === scrollToBottomPostId) {
+          el.scrollTop = el.scrollHeight;
+        } else if (prevCommentScrolls[pid] !== undefined) {
+          el.scrollTop = prevCommentScrolls[pid];
+        }
+      });
+
+      if (!scrollToBottomPostId && prevWindowScrollY > 0) {
+        window.scrollTo(0, prevWindowScrollY);
+      }
+    }
+
+    async function handleCreateBoardPost(event) {
+      event.preventDefault();
+      if (isQuotaLocked() || isSubmittingPost) return;
+      setBoardNotice("");
+
+      var contentInput = document.getElementById("boardContentInput");
+      var submitBtn = document.getElementById("boardSubmitBtn");
+      var content = (contentInput.value || "").trim();
+      if (!content) {
+        setBoardNotice(t("boardNeedContent"));
+        contentInput.focus();
+        return;
+      }
+
+      syncSelectionStateUI();
+      var postUnits = selectedUnits.length ? selectedUnits.slice(0, MAX_SELECTED_UNITS) : [];
+
+      isSubmittingPost = true;
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        var res = await fetch(WORKER_BASE_URL + "/board", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            authorId: myClientId,
+            nick: myNickname,
+            units: postUnits,
+            content: content
+          })
+        });
+        if (handleQuotaResponseStatus(res.status)) return;
+        var data = await res.json();
+        if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
+          throw new Error("POST_FAILED");
+        }
+        boardPosts = data.posts;
+        renderBoardPosts();
+        contentInput.value = "";
+      } catch (e) {
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
+      } finally {
+        isSubmittingPost = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function handleAddBoardComment(event, postId) {
+      event.preventDefault();
+      if (isQuotaLocked()) return;
+      var input = document.getElementById("commentInput-" + postId);
+      if (!input) return;
+      var text = (input.value || "").trim();
+      if (!text) return;
+
+      syncSelectionStateUI();
+
+      try {
+        var res = await fetch(WORKER_BASE_URL + "/board/comment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            postId: postId,
+            authorId: myClientId,
+            authorNick: myNickname,
+            text: text
+          })
+        });
+        if (handleQuotaResponseStatus(res.status)) return;
+        var data = await res.json();
+        if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
+          throw new Error("COMMENT_FAILED");
+        }
+        boardPosts = data.posts;
+        expandedPostIds[postId] = true;
+        renderBoardPosts(postId);
+        var nextInput = document.getElementById("commentInput-" + postId);
+        if (nextInput) {
+          nextInput.value = "";
+          nextInput.focus();
+        }
+      } catch (e) {
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
+      }
+    }
+
+    function requestDeletePost(postId, useAdmin) {
+      if (isQuotaLocked()) return;
+      openConfirmDeleteModal({
+        kind: "post",
+        postId: postId,
+        useAdmin: Boolean(useAdmin)
+      });
+    }
+
+    function requestDeleteComment(postId, commentId) {
+      if (isQuotaLocked()) return;
+      openConfirmDeleteModal({
+        kind: "comment",
+        postId: postId,
+        commentId: commentId
+      });
+    }
+
+    async function executeDeleteBoardPost(postId, useAdmin) {
+      if (isQuotaLocked()) return;
+      try {
+        var payload = {
+          postId: postId,
+          authorId: myClientId
+        };
+        if (useAdmin && isAdminVerified && savedAdminKey) {
+          payload.adminKey = savedAdminKey;
+        }
+
+        var res = await fetch(WORKER_BASE_URL + "/board/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (handleQuotaResponseStatus(res.status)) return;
+        var data = await res.json();
+        if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
+          throw new Error("DELETE_FAILED");
+        }
+        boardPosts = data.posts;
+        renderBoardPosts();
+      } catch (e) {
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
+      }
+    }
+
+    async function executeDeleteBoardComment(postId, commentId) {
+      if (isQuotaLocked() || !isAdminVerified || !savedAdminKey) return;
+      try {
+        var res = await fetch(WORKER_BASE_URL + "/board/comment/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            postId: postId,
+            commentId: commentId,
+            adminKey: savedAdminKey
+          })
+        });
+        if (handleQuotaResponseStatus(res.status)) return;
+        var data = await res.json();
+        if (!res.ok || !data || !data.ok || !Array.isArray(data.posts)) {
+          throw new Error("COMMENT_DELETE_FAILED");
+        }
+        boardPosts = data.posts;
+        renderBoardPosts();
+      } catch (e) {
+        if (!isQuotaLocked()) {
+          setBoardNotice(t("rtErrorNotice"));
+        }
+      }
+    }
+
+    /* ================= WebSocket 연결 처리 ================= */
+    function handleServerMessage(msg) {
+      if (!msg || !msg.type) return;
+
+      if (msg.type === "online_count") {
+        onlineUserCount = Number(msg.count || 0);
+        updateOnlineCountDisplay();
+        return;
+      }
+
+      if (msg.type === "board_updated" && Array.isArray(msg.posts)) {
+        boardPosts = msg.posts;
+        if (!shouldDeferBoardRender()) {
+          renderBoardPosts();
+        }
+        return;
+      }
+
+      if (msg.type === "matched") {
+        enterChatRoom(msg.roomId, msg.partnerNick, false);
+        return;
+      }
+
+      if (msg.type === "rejoined") {
+        enterChatRoom(msg.roomId, msg.partnerNick, true);
+        return;
+      }
+
+      if (msg.type === "chat_msg") {
+        showPartnerTyping(false);
+        appendChatMessage(msg.senderNick || partnerNickname || t("defaultPartner"), msg.text || "", false);
+        return;
+      }
+
+      if (msg.type === "chat_send_failed") {
+        appendSystemMessage(t("sendFailedNotice"));
+        connectWebSocket(true);
+        return;
+      }
+
+      if (msg.type === "typing") {
+        showPartnerTyping(Boolean(msg.isTyping));
+        return;
+      }
+
+      if (msg.type === "peer_left") {
+        markChatEnded(t("partnerLeft"));
+      }
+    }
+
+    function getReconnectDelayMs() {
+      var delays = [800, 1200, 1800, 2500];
+      var idx = Math.min(reconnectAttempt, delays.length - 1);
+      reconnectAttempt += 1;
+      return delays[idx];
+    }
+
+    function connectWebSocket(forceImmediate) {
+      if (isQuotaLocked()) return;
+      if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+
+      setWsBadgeStatus("connecting");
+
+      var wsUrl = WORKER_WS_URL
+        + "?clientId=" + encodeURIComponent(myClientId)
+        + "&nick=" + encodeURIComponent(myNickname || t("defaultMyNick"))
+        + "&lang=" + encodeURIComponent(currentLang)
+        + "&matchLangMode=" + encodeURIComponent(matchLangMode)
+        + "&matchUnitMode=" + encodeURIComponent(matchUnitMode);
+
+      socket = new WebSocket(wsUrl);
+
+      socket.addEventListener("open", function() {
+        reconnectAttempt = 0;
+        setWsBadgeStatus("open");
+        setLobbyNotice("");
+        flushPendingOutbox();
+
+        if (pingInterval) clearInterval(pingInterval);
+        pingInterval = setInterval(function() {
+          sendWs({ type: "ping" }, false);
+        }, 20000);
+
+        if (currentScreen === "matching") {
+          sendWs({
+            type: "join_queue",
+            nick: myNickname,
+            units: selectedUnits,
+            lang: currentLang,
+            matchLangMode: matchLangMode,
+            matchUnitMode: matchUnitMode
+          }, false);
+        } else if (currentScreen === "lobby") {
+          sendWs({
+            type: "set_lobby",
+            nick: myNickname,
+            units: selectedUnits,
+            lang: currentLang,
+            matchLangMode: matchLangMode,
+            matchUnitMode: matchUnitMode
+          }, false);
+        }
+      });
+
+      socket.addEventListener("message", function(event) {
+        try {
+          var data = JSON.parse(event.data);
+          handleServerMessage(data);
+        } catch (e) {}
+      });
+
+      socket.addEventListener("close", function() {
+        setWsBadgeStatus("reconnecting");
+        if (pingInterval) {
+          clearInterval(pingInterval);
+          pingInterval = null;
+        }
+        if (isQuotaLocked()) return;
+        var waitMs = forceImmediate ? 200 : getReconnectDelayMs();
+        reconnectTimer = setTimeout(function() {
+          connectWebSocket(false);
+        }, waitMs);
+      });
+
+      socket.addEventListener("error", function() {});
+    }
+
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "visible" && !isQuotaLocked()) {
+        connectWebSocket(true);
+        if (currentTopTab === "board" && !boardPosts.length) {
+          loadBoardPosts();
+        }
+      }
+    });
+
+    window.addEventListener("online", function() {
+      if (!isQuotaLocked()) {
+        connectWebSocket(true);
+        if (currentTopTab === "board" && !boardPosts.length) {
+          loadBoardPosts();
+        }
+      }
+    });
+
+    window.addEventListener("resize", syncChatViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncChatViewportHeight);
+    }
+
+    var savedLang = localStorage.getItem("enstar_chat_lang");
+    if (savedLang && I18N[savedLang]) currentLang = savedLang;
+
+    var savedMatchLangMode = localStorage.getItem("enstar_match_lang_mode");
+    if (savedMatchLangMode === "all" || savedMatchLangMode === "same") {
+      matchLangMode = savedMatchLangMode;
+    }
+
+    var savedMatchUnitMode = localStorage.getItem("enstar_match_unit_mode");
+    if (savedMatchUnitMode === "all" || savedMatchUnitMode === "same_unit") {
+      matchUnitMode = savedMatchUnitMode;
+    }
+
+    document.getElementById("langSelect").value = currentLang;
+    applyLanguageTexts();
+    if (!isQuotaLocked()) {
+      if (savedAdminKey) {
+        verifyAndSetAdminKey(savedAdminKey, false);
+      }
+      showScreen("lobby");
+      loadBoardPosts();
+      connectWebSocket(true);
+    } else {
+      applyQuotaLockUI();
+    }
+  </script>
 </body>
 </html>
